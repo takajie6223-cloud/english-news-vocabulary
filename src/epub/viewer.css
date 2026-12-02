@@ -1,0 +1,412 @@
+/* ePub 阅读器（1.5.0）——纸感排版，正文即普通 DOM，取词气泡直接可用
+   1.6：正文行距 1.6；新增目录抽屉、阅读进度、字号记忆相关样式
+   R29：配色抽成 CSS 变量，支持深色模式（跟随系统 + body.theme-dark/theme-light 手动
+        覆盖，机制与 PDF 阅读器同口径）；ePub 是纯文本阅读器、无 PDF 那样的白色页面
+        画布，深色下正文底色/文字色成套翻转（--reader-bg / --reader-fg）。 */
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body {
+  --page-bg: #f3f1ea;      /* 页面区底（正文画布之外的留白） */
+  --bar-bg: #fafaf8;
+  --bar-fg: #1a1a18;
+  --bar-border: #e6e6e0;
+  --muted: #8a8a82;
+  --page-info-fg: #5c5c56;
+  --tbtn-bg: #fff;
+  --tbtn-border: #e6e6e0;
+  --tbtn-hover: #f3f3ee;
+  --reader-bg: #fffdf8;    /* 正文纸面 + 目录/搜索抽屉底 */
+  --reader-fg: #26241f;    /* 正文文字 + 抽屉条目 */
+  --reader-border: #d8d2c0; /* 引用块/表格边线 */
+  --hr-border: #e0dbcc;
+  --item-hover: #f3f0e6;   /* 抽屉条目 hover 底 */
+  --item-active: rgba(250, 100, 0, 0.12); /* R37：抽屉条目当前章底（.active，与 PDF .active 同值） */
+  --mark-bg: #ffe28a;      /* 搜索命中 <mark> */
+  --backdrop: rgba(26, 26, 24, 0.28);
+  --err-bg: #fff;
+  --drop-fg: #8a8a7d;      /* 拖放提示主文字 */
+  --drop-border: #c9c2ac;
+  --drop-sub: #a09f92;     /* 拖放提示小字 */
+  --shadow-reader: rgba(26, 26, 24, 0.08);
+  --shadow-drawer: rgba(26, 26, 24, 0.12);
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--page-bg);
+  font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+}
+/* R29：手动深色（工具栏 🌙/☀️ 切换，存 localStorage rv:epub:theme；色值与 PDF 深色套同源） */
+body.theme-dark {
+  --page-bg: #202020;
+  --bar-bg: #2b2b28;
+  --bar-fg: #e8e8e2;
+  --bar-border: #44443f;
+  --muted: #a8a89e;
+  --page-info-fg: #c9c9c0;
+  --tbtn-bg: #38382f;
+  --tbtn-border: #4a4a42;
+  --tbtn-hover: #45453b;
+  --reader-bg: #2a2a26;
+  --reader-fg: #d6d4c8;
+  --reader-border: #4a4a42;
+  --hr-border: #44443f;
+  --item-hover: #3a3a33;
+  --item-active: rgba(250, 100, 0, 0.24); /* R37：深色下加深 tint，当前章底两套主题同样可辨 */
+  --mark-bg: rgba(255, 199, 0, 0.32);
+  --backdrop: rgba(0, 0, 0, 0.5);
+  --err-bg: #35352f;
+  --drop-fg: #9a998c;
+  --drop-border: #55544a;
+  --drop-sub: #8a897d;
+  --shadow-reader: rgba(0, 0, 0, 0.45);
+  --shadow-drawer: rgba(0, 0, 0, 0.5);
+}
+/* R29：跟随系统（未手动选择时；@media 覆盖与 body.theme-dark 同一套值） */
+@media (prefers-color-scheme: dark) {
+  body:not(.theme-light):not(.theme-dark) {
+    --page-bg: #202020;
+    --bar-bg: #2b2b28;
+    --bar-fg: #e8e8e2;
+    --bar-border: #44443f;
+    --muted: #a8a89e;
+    --page-info-fg: #c9c9c0;
+    --tbtn-bg: #38382f;
+    --tbtn-border: #4a4a42;
+    --tbtn-hover: #45453b;
+    --reader-bg: #2a2a26;
+    --reader-fg: #d6d4c8;
+    --reader-border: #4a4a42;
+    --hr-border: #44443f;
+    --item-hover: #3a3a33;
+    --item-active: rgba(250, 100, 0, 0.24); /* R37：深色下加深 tint（与 body.theme-dark 同值） */
+    --mark-bg: rgba(255, 199, 0, 0.32);
+    --backdrop: rgba(0, 0, 0, 0.5);
+    --err-bg: #35352f;
+    --drop-fg: #9a998c;
+    --drop-border: #55544a;
+    --drop-sub: #8a897d;
+    --shadow-reader: rgba(0, 0, 0, 0.45);
+    --shadow-drawer: rgba(0, 0, 0, 0.5);
+  }
+}
+
+#bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 14px;
+  background: var(--bar-bg);
+  border-bottom: 1px solid var(--bar-border);
+  color: var(--bar-fg);
+  font-size: 13px;
+}
+#bar .title {
+  font-weight: 600;
+  max-width: 30%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#bar .spacer { flex: 1; }
+#load-state { color: var(--muted); font-size: 12px; }
+/* 1.6：阅读进度（章节 x/y · 百分比） */
+#progress-info { color: var(--page-info-fg); font-variant-numeric: tabular-nums; font-size: 12.5px; white-space: nowrap; }
+.tbtn {
+  border: 1px solid var(--tbtn-border);
+  background: var(--tbtn-bg);
+  border-radius: 8px;
+  padding: 5px 10px;
+  font-size: 13px;
+  cursor: pointer;
+  color: var(--bar-fg);
+}
+.tbtn:hover { background: var(--tbtn-hover); }
+
+/* —— 1.7 全文搜索：工具栏搜索框 —— */
+#search-box { display: inline-flex; align-items: center; }
+#search-input {
+  width: 128px;
+  border: 1px solid var(--tbtn-border);
+  border-radius: 8px;
+  background: var(--tbtn-bg);
+  color: var(--bar-fg);
+  font-size: 13px;
+  padding: 5px 9px;
+}
+#search-input:focus { outline: 1px solid #fa6400; }
+
+#scroll { flex: 1; overflow: auto; position: relative; }
+
+#reader {
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 26px 30px 80px;
+  background: var(--reader-bg);
+  min-height: 100%;
+  box-shadow: 0 0 24px var(--shadow-reader);
+}
+
+.epub-book-title {
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 1.7em;
+  font-weight: 700;
+  text-align: center;
+  margin: 18px 0 6px;
+  color: var(--bar-fg);
+}
+.epub-book-author {
+  text-align: center;
+  color: var(--muted);
+  margin: 0 0 30px;
+  font-size: 0.95em;
+}
+
+.epub-ch { font-size: var(--epub-fs); line-height: 1.6; color: var(--reader-fg); } /* 1.6：行距 1.75 → 1.6 */
+.epub-ch + .epub-ch { margin-top: 2.2em; }
+.epub-ch p { margin: 0 0 0.9em; text-align: justify; }
+.epub-ch h1, .epub-ch h2, .epub-ch h3, .epub-ch h4, .epub-ch h5, .epub-ch h6 {
+  font-family: Georgia, 'Times New Roman', serif;
+  margin: 1.4em 0 0.7em;
+  line-height: 1.35;
+}
+.epub-ch img, .epub-ch svg { max-width: 100%; height: auto; }
+.epub-ch blockquote {
+  margin: 1em 0; padding: 0.4em 1em;
+  border-left: 3px solid var(--reader-border); color: var(--page-info-fg);
+}
+.epub-ch table { border-collapse: collapse; max-width: 100%; }
+.epub-ch td, .epub-ch th { border: 1px solid var(--reader-border); padding: 4px 8px; }
+.epub-ch a { color: #fa6400; text-decoration: none; }
+.epub-ch hr { border: none; border-top: 1px solid var(--hr-border); margin: 1.6em auto; width: 40%; }
+
+/* —— 1.6 目录抽屉（左侧滑入，backdrop 点击关闭）—— */
+#toc-drawer {
+  position: fixed;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  width: min(320px, 84vw);
+  z-index: 60;
+  background: var(--reader-bg);
+  border-right: 1px solid var(--bar-border);
+  box-shadow: 8px 0 28px var(--shadow-drawer);
+  transform: translateX(-100%);
+  transition: transform 0.2s ease;
+  display: flex;
+  flex-direction: column;
+}
+#toc-drawer.open { transform: translateX(0); }
+#toc-drawer[hidden] { display: none; }
+#toc-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--bar-border);
+  font-weight: 600;
+  color: var(--bar-fg);
+}
+#toc-list {
+  flex: 1;
+  overflow-y: auto;
+  padding: 8px;
+}
+.toc-item {
+  display: block;
+  width: 100%;
+  text-align: left;
+  border: none;
+  background: none;
+  padding: 9px 10px;
+  border-radius: 8px;
+  font-size: 13.5px;
+  color: var(--reader-fg);
+  cursor: pointer;
+  line-height: 1.5;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.toc-item:hover { background: var(--item-hover); color: #fa6400; }
+/* —— R37：当前章高亮（.active，与 updateProgress 章节追踪同源，键盘候选 .toc-kb 语义分立）——
+   只做品牌橙底色 tint、不改字色/字重：ePub 抽屉条目 hover 已有橙字语义，且 R29 深色条目
+   字色断言依赖 --reader-fg；tint 走主题变量（浅 0.12 / 深 0.24），两套主题同样可辨。
+   置于 :hover 之后（同优先级后来居上），当前章条目 hover 时底色不丢。 */
+.toc-item.active { background: var(--item-active); }
+/* dest 解析失败/无 href 的条目：灰显不可点（防御式降级，hover 不变色） */
+.toc-item.disabled {
+  color: var(--muted);
+  opacity: 0.55;
+  cursor: default;
+}
+.toc-item.disabled:hover { background: none; color: var(--muted); }
+/* —— R37：目录键盘候选（↑/↓/Home/End 移动，Enter 跳章；与 PDF R30 同款）——
+   与 .active（当前章高亮）视觉分立：候选只做品牌橙描边，不改底色/字重，
+   深浅主题同样可辨；当前章条目同时是候选时描边叠加在 .active 底色上，两层语义并存。
+   用 inset box-shadow 做描边：不占布局（border 会挤动条目高度）。 */
+.toc-item.toc-kb {
+  box-shadow: inset 0 0 0 2px #fa6400;
+}
+#toc-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  background: var(--backdrop);
+}
+#toc-backdrop[hidden] { display: none; }
+
+/* —— R21：目录抽屉宽度拖拽把手（右缘 6px；宽度记忆 localStorage rv:epub:tocw）——
+   R29 起颜色走 body 主题变量：静态线 var(--bar-border)（浅 #e6e6e0 / 深 #44443f，
+   与 PDF 抽屉深色把手同值，R21 的预置规则由变量接管后移除），hover / 拖拽中统一
+   高亮品牌橙；系统跟随（未手动选择）下同样自动切换。 */
+.toc-resizer {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 6px;
+  cursor: col-resize;
+  z-index: 5; /* 盖住 #toc-list 溢出的滚动条与条目文本 */
+  touch-action: none; /* 触摸/笔输入下 pointermove 不被滚动手势吞掉 */
+}
+.toc-resizer::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: 0;
+  width: 2px;
+  background: var(--bar-border);
+  transition: background 0.15s ease;
+}
+.toc-resizer:hover::after,
+body.toc-resizing .toc-resizer::after { background: #fa6400; }
+/* 拖拽中禁选正文：pointermove 扫过目录条目/章节文本不会划选（取词手势随之无选区可取） */
+body.toc-resizing { user-select: none; -webkit-user-select: none; }
+body.toc-resizing #toc-drawer { cursor: col-resize; }
+
+/* —— 1.7 搜索结果抽屉（右侧滑入，视觉复用目录抽屉）—— */
+#search-drawer {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: min(380px, 90vw);
+  z-index: 61; /* 与目录抽屉同时开时盖在上层 */
+  background: var(--reader-bg);
+  border-left: 1px solid var(--bar-border);
+  box-shadow: -8px 0 28px var(--shadow-drawer);
+  transform: translateX(100%);
+  transition: transform 0.2s ease;
+  display: flex;
+  flex-direction: column;
+}
+#search-drawer.open { transform: translateX(0); }
+#search-drawer[hidden] { display: none; }
+#search-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--bar-border);
+  font-weight: 600;
+  color: var(--bar-fg);
+}
+#search-count { color: #fa6400; }
+#search-hint { flex: none; padding: 6px 14px 0; color: var(--muted); font-size: 12px; }
+#search-hint:empty { display: none; }
+#search-list { flex: 1; overflow-y: auto; padding: 8px; }
+.search-item {
+  display: block;
+  width: 100%;
+  text-align: left;
+  border: none;
+  background: none;
+  padding: 9px 10px;
+  border-radius: 8px;
+  cursor: pointer;
+  margin: 0 0 4px;
+  font: inherit;
+  color: var(--reader-fg);
+}
+.search-item:hover { background: var(--item-hover); }
+.search-item .search-sec {
+  display: block;
+  font-weight: 600;
+  font-size: 12.5px;
+  color: var(--page-info-fg);
+  margin-bottom: 3px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.search-item .search-ctx {
+  display: block;
+  font-size: 13px;
+  line-height: 1.5;
+  word-break: break-word;
+}
+.search-item mark { background: var(--mark-bg); color: inherit; padding: 0 1px; border-radius: 2px; }
+#search-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  background: var(--backdrop);
+}
+#search-backdrop[hidden] { display: none; }
+
+#drop-hint {
+  margin: 12vh auto;
+  max-width: 560px;
+  text-align: center;
+  color: var(--drop-fg);
+  font-size: 15px;
+  line-height: 2;
+  border: 2px dashed var(--drop-border);
+  border-radius: 14px;
+  padding: 34px 26px;
+  background: var(--reader-bg);
+}
+#drop-hint b { color: var(--bar-fg); font-size: 17px; }
+#drop-hint span { font-size: 12.5px; color: var(--drop-sub); }
+#drop-hint[hidden] { display: none; }
+
+#err-card {
+  margin: 10vh auto;
+  max-width: 520px;
+  background: var(--err-bg);
+  border: 1px solid var(--bar-border);
+  border-radius: 12px;
+  padding: 22px 24px;
+  font-size: 14px;
+  color: var(--bar-fg);
+  line-height: 1.7;
+}
+#err-card h3 { margin: 0 0 8px; font-size: 16px; }
+#err-card[hidden] { display: none; }
+
+body.dragging::after {
+  content: '松开即打开 ePub';
+  position: fixed;
+  inset: 0;
+  z-index: 99;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 22px;
+  color: #fff;
+  background: rgba(250, 100, 0, 0.25);
+  pointer-events: none;
+}
+
+body.theme-dark .rv-hl {
+  background: linear-gradient(transparent 62%, rgba(255, 138, 61, 0.35) 62%);
+}
+@media (prefers-color-scheme: dark) {
+  body:not(.theme-light):not(.theme-dark) .rv-hl {
+    background: linear-gradient(transparent 62%, rgba(255, 138, 61, 0.35) 62%);
+  }
+}

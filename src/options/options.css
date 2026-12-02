@@ -1,0 +1,291 @@
+:root {
+  --bg: #fafaf8;
+  --card: #ffffff;
+  --ink: #1a1a18;
+  --sub: #5c5c56;
+  --muted: #8a8a82;
+  --line: #e6e6e0;
+  --soft: #f3f3ee;
+  --accent: #fa6400;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  line-height: 1.55;
+}
+
+.wrap {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 32px 20px 64px;
+}
+
+header h1 {
+  margin: 0 0 4px;
+  font-size: 24px;
+}
+
+.sub {
+  margin: 0 0 24px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.card {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 18px 18px 8px;
+  margin-bottom: 16px;
+}
+
+.card h2 {
+  margin: 0 0 12px;
+  font-size: 15px;
+}
+
+/* —— R11 锚点导航条：点击平滑滚动到各分组卡片（h2 携带 id，nav 顺序与卡片物理顺序一致） —— */
+.sec-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 18px;
+}
+
+.sec-nav a {
+  border: 1px solid var(--line);
+  background: var(--card);
+  color: var(--sub);
+  border-radius: 999px;
+  padding: 4px 12px;
+  font-size: 12px;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.sec-nav a:hover { background: var(--soft); color: var(--ink); }
+
+/* 平滑滚动目标留出一点上边距，卡片描边不被视口上沿裁掉 */
+.card { scroll-margin-top: 12px; }
+
+.row {
+  display: grid;
+  grid-template-columns: 110px 1fr auto;
+  gap: 10px;
+  align-items: center;
+  padding: 8px 0;
+  font-size: 13px;
+}
+
+.row span { color: var(--sub); }
+
+.row input[type='text'],
+.row input[type='password'],
+.row select {
+  width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 8px 10px;
+  font-size: 13px;
+  background: var(--bg);
+  color: var(--ink);
+}
+
+.row input[type='range'] { width: 100%; }
+.row em { font-style: normal; color: var(--muted); min-width: 36px; }
+
+.check {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 8px 0;
+  font-size: 13px;
+}
+
+.tip {
+  color: var(--muted);
+  font-size: 12px;
+  margin: 4px 0 10px;
+}
+
+.keys {
+  margin: 0;
+  padding-left: 18px;
+  color: var(--sub);
+  font-size: 13px;
+}
+
+kbd {
+  background: var(--soft);
+  border: 1px solid var(--line);
+  border-bottom-width: 2px;
+  border-radius: 4px;
+  padding: 1px 5px;
+  font-size: 12px;
+  font-family: inherit;
+}
+
+code {
+  background: var(--soft);
+  padding: 1px 4px;
+  border-radius: 4px;
+  font-size: 12px;
+}
+
+/* —— R184 sticky footer：保存条随滚动常驻视口底（R147 走查#2 真摩擦#1 存档主案落地——
+      11 卡长页中段改完设置即见「保存设置」，不再滚到页底；纯样式零行为变化，纸感底色/
+      上描边取 --bg/--line 同页面基调，滚穿内容不透底） —— */
+.footer-actions {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  margin-top: 8px;
+  position: sticky;
+  bottom: 0;
+  background: var(--bg, #fafaf8);
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+}
+
+.btn {
+  border: 1px solid var(--line);
+  background: var(--soft);
+  color: var(--ink);
+  border-radius: 8px;
+  padding: 10px 16px;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.btn.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+
+/* —— 1.7 数据管理：红色危险按钮（清空生词本） —— */
+.btn.danger { background: #c92a2a; border-color: #c92a2a; color: #fff; }
+.btn.danger:hover { background: #ab2323; }
+
+.msg {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.msg.ok { color: #2f9e44; }
+.msg.err { color: #c92a2a; }
+
+.preset-row { display: flex; gap: 8px; flex-wrap: wrap; padding: 4px 0 8px; }
+
+/* —— R12 运行诊断：只读状态表（层名/条目数/状态徽章），复用 card 纸感配色 —— */
+.diag-table { width: 100%; border-collapse: collapse; font-size: 12.5px; margin: 0 0 10px; }
+.diag-table th, .diag-table td { text-align: left; padding: 5px 8px; border-bottom: 1px solid var(--line); }
+.diag-table th { color: var(--muted); font-weight: normal; font-size: 12px; }
+.diag-table td:first-child { color: var(--sub); }
+.diag-badge { border-radius: 999px; padding: 1px 8px; font-size: 12px; white-space: nowrap; }
+.diag-badge.ok { color: #2f9e44; background: #ebfbee; }
+.diag-badge.wait { color: var(--muted); background: var(--soft); }
+.diag-badge.warn { color: #e8590c; background: #fff4e6; }
+.diag-badge.mid { color: var(--sub); background: var(--soft); }
+
+/* —— R32 词典纠错合并次数徽章：同词同源重复上报合并后显示 ×N（count>1 才渲染；
+      旧数据/单次上报无徽标）。风格对齐 diag-badge 纸感：灰底描边小圆标，克制不抢视线 —— */
+.err-count {
+  display: inline-block;
+  margin-left: 6px;
+  border-radius: 999px;
+  padding: 0 7px;
+  font-size: 11px;
+  line-height: 17px;
+  color: var(--sub);
+  background: var(--soft);
+  border: 1px solid var(--line);
+  vertical-align: 1px;
+  white-space: nowrap;
+}
+
+/* —— R87 dict-build 回执「已修正」徽标：GET_DICT_ERROR_QUEUE 命中 dict-fix-log.tsv 的条目
+      渲染独立徽标（标记档不删条目；与 err-count 并排互不触碰）。绿色系=「已处理」语义，
+      纸感风格对齐 diag-badge/err-count：浅绿底描边小圆标，克制不抢视线 —— */
+.fixed-badge {
+  display: inline-block;
+  margin-left: 6px;
+  border-radius: 999px;
+  padding: 0 7px;
+  font-size: 11px;
+  line-height: 17px;
+  color: #2b8a3e;
+  background: #ebfbee;
+  border: 1px solid #b2f2bb;
+  vertical-align: 1px;
+  white-space: nowrap;
+}
+
+/* —— R16 快捷键自定义：命令行（作用名 + 当前键 + 修改/重置 + 行内消息） —— */
+.cmd-list { list-style: none; margin: 0; padding: 0; }
+.cmd-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 0;
+  border-bottom: 1px dashed var(--line);
+  font-size: 13px;
+}
+.cmd-row:last-child { border-bottom: none; }
+.cmd-row .cmd-desc { flex: 1 1 170px; color: var(--sub); }
+.cmd-row .cmd-key { min-width: 64px; text-align: center; }
+.cmd-row.capturing .cmd-key { outline: 2px solid var(--accent); background: #fff4e6; }
+.cmd-row .btn { padding: 4px 12px; font-size: 12px; }
+.cmd-row .cmd-msg { flex: 1 0 100%; font-size: 12px; min-height: 0; }
+.cmd-row .cmd-msg:empty { display: none; }
+
+/* —— R33 站点管理「我的站点」：origin 等宽字体行 + 启用日期 + 移除按钮（行布局仿 .cmd-row 纸感） —— */
+.site-list { list-style: none; margin: 0; padding: 0; }
+.site-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 0;
+  border-bottom: 1px dashed var(--line);
+  font-size: 13px;
+}
+.site-row:last-child { border-bottom: none; }
+.site-origin {
+  flex: 1 1 220px;
+  font-family: ui-monospace, SFMono-Regular, Consolas, 'Courier New', monospace;
+  font-size: 12px;
+  word-break: break-all;
+}
+.site-date { color: var(--muted); font-size: 12px; white-space: nowrap; }
+.site-row .btn { padding: 4px 12px; font-size: 12px; }
+/* 空态 / 读取失败：列表区单行灰字（失败红字，GET_DIAG 卡「诊断读取失败」同款口径） */
+.site-empty, .site-fail { color: var(--muted); font-size: 12.5px; padding: 6px 0; }
+.site-fail { color: #c92a2a; }
+/* R213 纠错卡 catch 哨兵失败红字（R205 走查#4 真摩擦#1——与 site-fail 失败信号视觉家族统一；
+      文案在 options.js:437 区，textContent 零变化纯样式） */
+.queue-fail { color: #c92a2a; }
+
+.btn-sm { padding: 6px 12px; font-size: 12.5px; white-space: nowrap; }
+.storage-meter { margin: 4px 0 10px; }
+.storage-meter-bar {
+  height: 6px;
+  border-radius: 999px;
+  background: var(--soft);
+  border: 1px solid var(--line);
+  overflow: hidden;
+  margin-bottom: 4px;
+}
+.storage-meter-fill {
+  height: 100%;
+  width: 0%;
+  background: var(--accent);
+  transition: width 0.25s ease;
+}
+.storage-meter-detail { color: var(--muted); font-size: 11.5px; display: block; }

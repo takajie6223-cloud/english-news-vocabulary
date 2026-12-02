@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>生词本</title>
+  <link rel="stylesheet" href="sidepanel.css" />
+</head>
+<body>
+  <header class="top">
+    <div class="brand">
+      <span class="logo">★</span>
+      <div>
+        <h1>生词本</h1>
+        <p class="sub" id="stats">加载中…</p>
+      </div>
+    </div>
+    <div class="top-actions">
+      <button class="icon-btn" id="btn-settings" title="设置" aria-label="设置">⚙</button>
+    </div>
+  </header>
+
+  <!-- 1.6 R4 学习概览：数字卡 + 最近 7 天收藏迷你条形图（纯 div 无依赖，默认收起） -->
+  <details class="overview" id="overview">
+    <summary>学习概览<span class="ov-summary-sub" id="ov-summary-sub"></span></summary>
+    <div class="ov-body" id="ov-body"></div>
+  </details>
+
+  <!-- R45 生词本容量预警（数据健康保险）：静态容器，JS 按档位填充 class/文案并移除 hidden，
+       阈值以下 hidden 恒在（零视觉零布局影响）。背景：chrome.storage.local 单键 10MiB 配额
+       （manifest 无 unlimitedStorage，R41 压测实证 ≈3.9 万词条封顶，写满后保存静默失败），
+       ≥8MiB 琥珀 warn / ≥9MiB 红 crit 横幅提醒导出 JSON 备份并清理 -->
+  <div id="rv-stor-warn" hidden></div>
+
+  <div class="toolbar">
+    <input id="search" type="search" placeholder="搜索单词 / 释义 / 例句" />
+    <div class="filters" role="tablist" aria-label="生词本筛选">
+      <button class="chip active" role="tab" aria-selected="true" tabindex="0" data-filter="all">全部</button>
+      <button class="chip" role="tab" aria-selected="false" tabindex="-1" data-filter="due">待复习</button>
+      <button class="chip" role="tab" aria-selected="false" tabindex="-1" data-filter="mastered">已掌握</button>
+      <button class="chip" role="tab" aria-selected="false" tabindex="-1" data-filter="recent">最近</button>
+      <!-- R8 句子卡筛选：只看 YouTube ★收句的句子卡（pos='句'）；
+           R184 静态属性补齐：role/aria-selected/tabindex 静态初值与 syncChipsAria 启动态对齐同值（幂等并存） -->
+      <button class="chip" role="tab" aria-selected="false" tabindex="-1" data-filter="sent">句子</button>
+    </div>
+    <!-- 1.7 来源筛选：从生词本 url 提取 hostname 去重排序取前 20，与搜索词/chip 过滤叠加（会话内记忆）
+         R13 标签筛选：聚生词本全部自定义标签生成选项，与来源/搜索/chip 叠加（会话内记忆）
+         R12 排序：默认按文章分组 / 字母序 / 收藏时间倒序（后两者为平铺列表，不按文章分组；选择会话内记忆） -->
+    <div class="src-row">
+      <label class="src-label" for="src-filter">来源</label>
+      <select id="src-filter"><option value="">全部来源</option></select>
+      <label class="src-label" for="tag-filter">标签</label>
+      <select id="tag-filter"><option value="">全部标签</option></select>
+      <!-- R17 标签管理入口：「管理」小按钮弹出标签管理面板（重命名/删除/合并去重，浮层 Esc/backdrop 关闭） -->
+      <button class="btn-mini tag-manage-btn" id="btn-tag-manage" type="button" title="管理标签：重命名 / 删除（批量更新全部相关词条）">管理</button>
+      <label class="src-label" for="sort-mode">排序</label>
+      <select id="sort-mode">
+        <option value="group">文章分组</option>
+        <option value="alpha">字母序</option>
+        <option value="favtime">收藏时间倒序</option>
+      </select>
+      <!-- R19「按标签」排序态（sortMode='tag'）：独立分段按钮承载——#sort-mode 选项集被既有套件断言锁定
+           （verify-r12 A0：恰为 group/alpha/favtime 三项），故不往下拉里加第四项；点击进/出 tag 模式，
+           下拉任一变更自动退出；组头「标签名（N词）」，无标签归「未分组」组尾 -->
+      <button class="btn-mini sort-tag-btn" id="btn-sort-tag" type="button" aria-pressed="false" title="按标签分组：按词条第一个标签归组（无标签归「未分组」组尾）；再点一次回到文章分组">按标签</button>
+      <!-- R37「本页」chip：只看当前文章收藏的生词（GET_ACTIVE_ARTICLE 取活动标签页 url+title；
+           origin+pathname 匹配、popup 收藏的无 url 词条按 title 精确兜底），与搜索/筛选/域名/标签
+           叠加生效，再点或 Esc 退出。放行尾——#btn-sort-tag 紧跟 #sort-mode 的相邻关系被
+           verify-r19 T1a 断言锁定，不可插队 -->
+      <button class="btn-mini rv-thispage" id="btn-this-page" type="button" aria-pressed="false" title="本页：只看当前文章的生词（与搜索/筛选/域名/标签叠加生效；再点或按 Esc 退出）">本页</button>
+      <!-- R46「本周」chip：只看本周（周一起算）收藏的生词——filtered() 按 createdAt >= weekMondayStart()
+           （lib/srs.js 导出，与 R39 weeklyTrend 周界同源），与搜索/筛选/域名/标签叠加生效；与「本页」
+           互斥（进入一方自动退出另一方，同 R35 拼写/填空互斥先例），再点或 Esc 退出。
+           继续右延——#btn-sort-tag 紧跟 #sort-mode（r19 锁定）与 #btn-this-page 行尾落点（r37 锁定）均不可动 -->
+      <button class="btn-mini rv-thisweek" id="btn-this-week" type="button" aria-pressed="false" title="本周：只看本周收藏的生词（周一起算，与搜索/筛选/域名/标签叠加生效；再点或按 Esc 退出）">本周</button>
+    </div>
+    <div class="toolbar-row">
+      <button class="btn primary" id="btn-review">开始复习</button>
+      <!-- R14 批量操作：进入批量模式后每行行首出现 checkbox，底部浮出批量操作条（删除/标掌握/推送 Anki）；与复习模式互斥 -->
+      <button class="btn" id="btn-batch" aria-pressed="false" title="批量模式：勾选词条后批量删除 / 标为已掌握 / 推送 Anki（再点或按 Esc 退出）">批量</button>
+      <div class="menu-wrap">
+        <!-- R184 静态属性补齐（R143 存档改 1 原形态）：静态初值与 syncExportMenuAria 启动态对齐同值（幂等并存；aria-expanded 动态态仍由 JS 单点收敛） -->
+        <button class="btn" id="btn-export-toggle" aria-haspopup="true" aria-expanded="false" aria-controls="export-menu">导出 ▾</button>
+        <div class="menu hidden" id="export-menu">
+          <!-- R15 导出范围：勾选后各文本导出只导当前筛选结果（含搜索/筛选/域名/标签叠加），文件名带「筛选」标记 -->
+          <label class="menu-item menu-scope" id="exp-scope-wrap" title="勾选后：导出范围=当前筛选结果（搜索/筛选/域名/标签叠加生效）；不勾选=整个生词本">
+            <input type="checkbox" id="exp-scope-filtered" /> 按筛选结果导出
+          </label>
+          <button class="menu-item" id="btn-export-csv">Anki CSV</button>
+          <!-- R49 CSV 列模板子区：位于「Anki CSV」项下方。折叠 details（summary 原生键盘可达），
+               内部 12 个字段 checkbox（data-csv-col=字段键，front+back 复合框展开双键）。
+               铁律：子区元素不带 .menu-item 类——#export-menu 的点击收起委托只认 .menu-item，
+               勾选/展开不收起菜单；既有 11 个菜单项 DOM 与顺序零变化（verify-r49 哨兵锁定）。
+               默认全不选=旧 4 列复合格式逐字节；勾选≥1 → settings.csvColumns 持久化并按所选列导出 -->
+          <details class="menu-csv-tpl" id="csv-tpl">
+            <summary id="csv-tpl-summary" title="自定义 Anki CSV 的列（勾选任意字段=按所选列导出；全部不勾=默认 Front/Back/Tags/Source 复合格式）">CSV 列模板 ▸</summary>
+            <div class="menu-csv-cols" id="csv-tpl-cols">
+              <p class="menu-csv-hint">勾选任意字段=按所选列导出；全部不勾=默认复合格式（Front/Back/Tags/Source）</p>
+              <label class="csv-col-chip"><input type="checkbox" data-csv-col="word" />单词</label>
+              <label class="csv-col-chip"><input type="checkbox" data-csv-col="meaning" />释义</label>
+              <label class="csv-col-chip"><input type="checkbox" data-csv-col="phonetic" />音标</label>
+              <label class="csv-col-chip"><input type="checkbox" data-csv-col="pos" />词性</label>
+              <label class="csv-col-chip"><input type="checkbox" data-csv-col="defEn" />英文释义</label>
+              <label class="csv-col-chip"><input type="checkbox" data-csv-col="sentence" />例句</label>
+              <label class="csv-col-chip"><input type="checkbox" data-csv-col="title" />标题</label>
+              <label class="csv-col-chip"><input type="checkbox" data-csv-col="url" />链接</label>
+              <label class="csv-col-chip"><input type="checkbox" data-csv-col="tags" />标签</label>
+              <label class="csv-col-chip"><input type="checkbox" data-csv-col="stage" />阶段</label>
+              <label class="csv-col-chip"><input type="checkbox" data-csv-col="source" />来源</label>
+              <label class="csv-col-chip csv-col-wide" title="复合卡面口径：单词卡 Front=单词、Back=音标|词性|释义|英文释义|例句；句子卡对调（Front=中文译文、Back=英文原句+来源）"><input type="checkbox" data-csv-col="front,back" />Front+Back 复合</label>
+            </div>
+          </details>
+          <button class="menu-item" id="btn-export-anki-plus" title="含通用/个人例句、搭配、词源（Anki 2.1.55+ 导入）。本项恒为整表">Anki+ 全量</button>
+          <!-- 1.9 推送到 Anki：ANKI_PUSH 批量 addNote 直推本机 AnkiConnect（127.0.0.1:8765），重复词条由 Anki 端跳过 -->
+          <button class="menu-item" id="btn-anki-push" title="直连本机 Anki（AnkiConnect 127.0.0.1:8765）批量建卡；重复词条由 Anki 端跳过。需在设置里开启">推送到 Anki（AnkiConnect）</button>
+          <button class="menu-item" id="btn-export-md">Markdown</button>
+          <!-- R15 新增三格式：Quizlet TSV（word↔释义制表符分隔，可导入 Quizlet）、JSONL（逐行完整词条）、纯单词表 -->
+          <button class="menu-item" id="btn-export-quizlet" title="Quizlet 导入格式：每行「单词→释义」，句子卡正面为中文译文">Quizlet TSV</button>
+          <button class="menu-item" id="btn-export-jsonl" title="JSON Lines：每行一个完整词条（含标签/复习进度），可程序化处理">JSONL</button>
+          <button class="menu-item" id="btn-export-words" title="纯单词列表：每行一个词（可勾选去重），适合打印/自查">纯单词表</button>
+          <!-- 1.6 R4：JSON 全量备份 + 导入恢复（同词自动合并，updatedAt 新者胜） -->
+          <button class="menu-item" id="btn-export-json" title="全量备份（含复习进度），可用于换机/恢复">JSON 备份</button>
+          <label class="menu-item" id="menu-import" title="选择本插件导出的 JSON 备份；同词合并，其余追加">
+            导入备份
+            <input type="file" id="import-file" accept=".json,application/json" hidden />
+          </label>
+          <!-- R15：JSONL 导入（与「导出 JSONL」成对；逐行完整词条，同词合并口径与 JSON 备份一致） -->
+          <label class="menu-item" id="menu-import-jsonl" title="选择本插件导出的 JSONL（逐行一个词条）；同词合并，其余追加">
+            导入 JSONL
+            <input type="file" id="import-jsonl" accept=".jsonl,.ndjson,application/x-ndjson" hidden />
+          </label>
+        </div>
+      </div>
+    </div>
+    <!-- R37 本页态两行（都收在 .toolbar 内——复习态 toolbar 整体隐藏时自动跟随，退出自动恢复；
+         非本页态两行均隐藏，对既有断言零影响）：
+         #rv-thispage-tip 错误提示行——GET_ACTIVE_ARTICLE ok:false 时显示「无法识别当前文章：<原因>」，
+         列表清空走既有空态、chip 保持 active 可再点退出；
+         #rv-page-summary 汇总头——「本篇 N 词 · 待复习 M · 复习本篇」（N/M=当前筛选下本篇词条数/
+         到期数；「复习本篇」复用 R36 reviewFilterIds 一次性过滤：先本篇过滤、后每日新词限额） -->
+    <p class="rv-thispage-tip hidden" id="rv-thispage-tip" role="alert"></p>
+    <p class="rv-page-summary hidden" id="rv-page-summary"></p>
+    <!-- R46 本周态汇总头（独立元素，不复用 #rv-page-summary——r37 套件锁定其「本篇」语义）：
+         weekMode 开时 renderWeekBar 填充「本周 N 篇 · M 词 · 待复习 K + 复习本周」，
+         关闭时 hidden（display:none 不占布局空间），随 .toolbar 复习态隐藏自动跟随 -->
+    <p class="rv-week-summary hidden" id="rv-week-summary"></p>
+  </div>
+
+  <main id="list" class="list"></main>
+
+  <!-- R14 批量操作条：批量模式下固定侧栏底部浮出（body.batch-mode 预留 padding，不遮内容）；
+       「全选」勾选当前筛选结果全部词条（含分批未渲染的跨批词条），其余按钮在已选 0 项时禁用 -->
+  <div class="batch-bar hidden" id="batch-bar">
+    <span class="batch-count" id="batch-count">已选 0 项</span>
+    <div class="batch-actions">
+      <button class="btn-mini" id="batch-select-all" title="勾选当前筛选结果的全部词条（含未渲染出的跨批词条）">全选</button>
+      <button class="btn-mini" id="batch-clear">清空</button>
+      <button class="btn-mini batch-master" id="batch-master" title="勾选项直接置为毕业阶（与单条「标为已掌握」同口径）">标掌握</button>
+      <button class="btn-mini batch-anki" id="batch-anki" title="勾选项直推本机 Anki（AnkiConnect），需在设置里开启">推送 Anki</button>
+      <button class="btn-mini batch-danger" id="batch-delete">删除</button>
+    </div>
+  </div>
+
+  <!-- R17 标签管理面板：侧栏内浮层（独立于 #list 的 R16 虚拟窗口，不受虚拟滚动影响），
+       列出全部标签+使用词条数（按次数降序），行内重命名（Enter 确认）/删除（confirm 带词条数）；
+       重命名/删除批量更新全部相关词条（直读直写 storage），Esc / 点击遮罩 / × 关闭 -->
+  <div class="tag-ops-backdrop hidden" id="tag-ops-backdrop"></div>
+  <section class="tag-ops hidden" id="tag-ops" role="dialog" aria-modal="true" aria-label="标签管理">
+    <div class="tag-ops-head">
+      <strong>标签管理</strong>
+      <button class="tag-ops-close" id="btn-tag-ops-close" type="button" title="关闭（Esc）">×</button>
+    </div>
+    <p class="tag-ops-hint">重命名会批量更新全部相关词条；重命名为已有标签会合并去重。删除只移除标签本身，不删词条。</p>
+    <div class="tag-ops-list" id="tag-ops-list"></div>
+  </section>
+
+  <!-- R17 详情标签输入自动补全：静态单例 datalist（选项由 renderTagDatalist 聚合已有标签填充，
+       原生前缀匹配，选中即用现有标签，避免同义标签碎片化） -->
+  <datalist id="tag-suggest"></datalist>
+
+  <section id="review" class="review hidden">
+    <!-- 1.6 R4 复习进度条：reviewIndex/total（结束页推到 100%） -->
+    <div class="review-progress" aria-hidden="true"><div class="review-progress-fill" id="review-progress"></div></div>
+    <!-- R35 每日新词上限配额行（settings.dailyNewLimit>0 才显示）：「今日新词 已学/上限」，0=不限时整元素隐藏 -->
+    <p class="rv-newquota hidden" id="new-quota"></p>
+    <div class="review-card" id="review-card">
+      <p class="review-tag" id="review-tag"></p>
+      <h2 class="review-word" id="review-word"></h2>
+      <p class="review-phonetic" id="review-phonetic"></p>
+      <!-- R36 填空模式正面提示行：中文释义（meaning），仅填空态显示（其余形态整行隐藏，不影响旧渲染） -->
+      <p class="rv-cloze-hint hidden" id="rv-cloze-hint"></p>
+      <!-- R35 拼写模式（settings.spellingMode，单词卡正面考拼写；拼写关/句子卡时整块隐藏）：
+           出中文释义 + 输入英文拼写，input 即时前缀反馈（spell-ok/spell-bad），Enter 提交自动翻面；
+           字母数提示 #spell-hint（单词「N 个字母」/多词「含空格 · N 个字符」），翻面后收起输入框 -->
+      <div class="rv-spell hidden" id="rv-spell">
+        <input id="spell-input" type="text" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="拼写出对应的英文单词" />
+        <div class="rv-spell-foot">
+          <p class="rv-spell-hint" id="spell-hint"></p>
+          <!-- R42 拼写渐进提示（拼写态/填空态共用，随 #rv-spell 显隐）：点击递进揭示目标词前缀
+               （第 1 次首字母、之后每次一个字母，最多到词长-1 永不给全词），直接填入 #spell-input；
+               文案「提示(N)」= 已用次数，随卡重置；点击 stopPropagation 防冒泡到 #review-card 翻面泄题 -->
+          <button class="rv-spell-hint-btn" id="btn-spell-hint" type="button" title="渐进提示：每次揭示一个字母（首字母起，最多到词长-1，不给全词）">提示</button>
+        </div>
+      </div>
+      <!-- R35 拼写提交结果状态行：Enter 比对后显示「✓ 拼写正确」/「✗ 正确拼写：…（你的输入：…）」，随下一张卡重置 -->
+      <p class="rv-spell-status hidden" id="spell-status"></p>
+      <div class="review-back hidden" id="review-back">
+        <p class="rv-dictation-word hidden" id="rv-dictation-word"></p>
+        <p class="review-meaning" id="review-meaning"></p>
+        <p class="review-def" id="review-def"></p>
+        <p class="review-sentence" id="review-sentence"></p>
+        <div class="rv-ctx-bar hidden" id="rv-ctx-bar"></div>
+        <div class="review-extras hidden" id="review-extras"></div>
+        <!-- R19 FSRS 信息小字（纯展示）：「阶段 X/4 · 记忆强度 ease N · 节奏 M×」，毕业词显示「已毕业」；
+             跟随答案区随翻面显示，句子卡同样显示（音标行为空不影响） -->
+        <p class="rv-srs-line" id="review-srs"></p>
+      </div>
+    </div>
+    <!-- 手动朗读 / 0.75x 慢速 / 朗读例句控制条（位于卡片下方，不干扰 #review-card 几何中心点击翻面） -->
+    <div class="rv-audio-bar hidden" id="rv-audio-bar">
+      <button class="rv-audio-btn" id="btn-rv-speak" type="button" title="朗读单词/句子">🔊 朗读</button>
+      <button class="rv-audio-btn" id="btn-rv-slow" type="button" title="慢速 0.75× 重听（快捷键 R）">0.75×</button>
+      <button class="rv-audio-btn hidden" id="btn-rv-speak-ex" type="button" title="朗读例句">🔊 朗读例句</button>
+    </div>
+    <div class="review-actions">
+      <button class="btn" id="btn-flip">显示答案（空格）</button>
+      <div class="grade hidden" id="grade">
+        <!-- 1.6 R4：评分按钮小字显示评完后的下次间隔（previewInterval），快捷键 1/2/3/4 -->
+        <button class="btn danger" data-grade="again">忘了<small class="grade-prev" id="prev-again"></small></button>
+        <button class="btn" data-grade="hard">模糊<small class="grade-prev" id="prev-hard"></small></button>
+        <button class="btn primary" data-grade="good">记得<small class="grade-prev" id="prev-good"></small></button>
+        <button class="btn ok" data-grade="easy">太简单<small class="grade-prev" id="prev-easy"></small></button>
+      </div>
+      <!-- 1.7 跳过这张：当前卡挪到队尾（不计入评分），快捷键 S，翻面前后都可用 -->
+      <button class="btn ghost" id="btn-skip" title="这张先跳过，挪到队尾最后再出现（快捷键 S）">跳过 ⤵</button>
+      <!-- R35 拼写模式开关：切换 review 内 spellMode 并写回 settings.spellingMode（saveSettings 既有链路），
+           .active=开启态；进入复习时从 settings 读初值；句子卡不参与拼写（保持翻面卡形态） -->
+      <button class="btn ghost" id="btn-spell" aria-pressed="false" title="拼写模式：单词卡正面出中文释义，输入英文拼写后 Enter 提交（配合自动朗读即听写模式；句子卡不受影响）">拼写</button>
+      <!-- R36 填空模式开关：与 #btn-spell 同形制、两开关互斥（开填空自动关拼写并写回 settings，反之亦然；
+           settings 双 true 异常态渲染优先级 spell > cloze）。无例句的词条/句子卡不参与填空，回退既有形态 -->
+      <button class="btn ghost" id="btn-cloze" aria-pressed="false" title="填空模式：单词卡正面出挖空例句与中文释义提示，输入英文原词后 Enter 提交（无例句的词与句子卡不受影响）">填空</button>
+      <!-- 听写模式（Listening-First）：隐藏英文词与释义，自动朗读后输入拼写，与拼写/填空互斥 -->
+      <button class="btn ghost" id="btn-dictation" aria-pressed="false" title="听写模式：隐藏英文单词与中文释义，先听发音再拼写（按 R 可 0.75× 慢速重听；句子卡不受影响）">听写</button>
+      <!-- 同轮错词重插开关：评「忘了」的词条自动在 3-4 张卡后重现巩固一次 -->
+      <button class="btn ghost" id="btn-requeue" aria-pressed="false" title="同轮重插：评「忘了」的词条将在本轮 3–4 张后再次出现巩固一次">错词重插</button>
+    </div>
+    <!-- 1.6 R4 会话统计：本轮 again/hard/good/easy 各几次，复习结束页显示 -->
+    <div class="review-session hidden" id="review-session"></div>
+    <!-- R55 复习结束页「今日战绩」行：跨会话「今日」数（updatedAt||createdAt 落在今天的词条数，
+         与顶部统计行 renderStats / popup GET_TODAY_COUNT 主口径同款）+ 连续学习天数（srs.streakDays，
+         概览「连续天数」数字卡同款函数）。hidden 默认；结束页分支（showReviewCard 空队列）填充显示，
+         startReview / exitReview 复位收起；#review-session / #rv-again 既有渲染字节零接触 -->
+    <div class="rv-today-line hidden" id="rv-today-line"></div>
+    <!-- R36 会话小结增强：本轮评「忘了」的答错词清单 + 一键重学（独立 id/class 挂同一容器，
+         既有统计行零改动；无答错词整块隐藏；进入复习/退出复习时收起） -->
+    <div class="rv-again hidden" id="rv-again">
+      <div class="rv-again-list" id="review-again-list"></div>
+      <button class="btn ghost" id="btn-relearn-again" type="button"></button>
+    </div>
+    <button class="btn ghost" id="btn-exit-review">退出复习</button>
+  </section>
+
+  <details class="about" id="about">
+    <summary>数据版本</summary>
+    <div class="about-body" id="about-body">展开加载…</div>
+  </details>
+
+  <script type="module" src="sidepanel.js"></script>
+</body>
+</html>

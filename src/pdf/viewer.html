@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <title>PDF 阅读器 · 新闻取词生词本</title>
+  <link rel="stylesheet" href="../content/content.css" />
+  <link rel="stylesheet" href="viewer.css" />
+</head>
+<body>
+  <header id="bar">
+    <button id="btn-open" class="tbtn" type="button">打开本地 PDF</button>
+    <input id="file-input" type="file" accept="application/pdf,.pdf" hidden />
+    <div class="title" id="doc-title">PDF 阅读器</div>
+    <div class="spacer"></div>
+    <!-- 1.7：全文搜索（Ctrl+F/Cmd+F 聚焦，Esc 清除；懒渲染下按需取页文本，命中页叠行级高亮层） -->
+    <span id="search-box">
+      <input id="search-input" type="text" placeholder="全文搜索" title="全文搜索（Ctrl+F），Enter 跳下一个结果" aria-label="PDF 全文搜索" />
+      <button id="search-prev" class="tbtn" type="button" title="上一个结果">↑</button>
+      <button id="search-next" class="tbtn" type="button" title="下一个结果">↓</button>
+      <span id="search-count"></span>
+      <button id="search-close" class="tbtn" type="button" title="清除搜索（Esc）">×</button>
+    </span>
+    <span id="load-state"></span>
+    <button id="zoom-out" class="tbtn" type="button" title="缩小（-）">−</button>
+    <span id="zoom-val">适宽</span>
+    <button id="zoom-in" class="tbtn" type="button" title="放大（+）">+</button>
+    <!-- 1.6：适应宽度切换 / 页码输入跳页 / 深浅色切换 -->
+    <button id="btn-fit" class="tbtn" type="button" title="适应宽度（w）">适宽</button>
+    <!-- R18：大纲目录入口——文档有大纲（getOutline 非空）才由 viewer.js 放开 hidden，
+         无大纲不出现不占位（多数扫描版/简单 PDF 保持原工具栏） -->
+    <button id="btn-toc" class="tbtn" type="button" title="打开目录（t / 文档大纲）" hidden>☰ 目录</button>
+    <span id="page-box">
+      <input id="page-input" type="text" inputmode="numeric" title="页码，回车跳页" aria-label="当前页码" />
+      <span id="page-total"></span>
+    </span>
+    <button id="btn-theme" class="tbtn" type="button" title="切换深色/浅色">🌙</button>
+  </header>
+  <main id="scroll">
+    <div id="pages"></div>
+    <div id="drop-hint">
+      <b>把 PDF 拖到这里，或点左上角「打开本地 PDF」</b><br />
+      也可以：右键网页里的 PDF 链接 → 「在阅读器中打开此 PDF」<br />
+      <span>打开后双击单词查释义、划选短语/整句翻译、点 ★ 收藏进生词本，和新闻站完全一样<br />
+      快捷键：←/→/PageUp/PageDown 翻页 · +/− 缩放 · 0 原始大小 · w 适应宽度 · t 目录开关 · Ctrl+F 全文搜索 · 阅读位置自动记忆</span>
+    </div>
+    <div id="err-card" hidden></div>
+  </main>
+  <!-- R18：大纲目录抽屉（左侧滑入，交互对齐 ePub 目录抽屉：backdrop 点击 / Esc / ✕ 关闭；
+       深浅主题由 viewer.css 的 body 主题变量自动跟随）。
+       R30：抽屉 role=dialog（配合既有 aria-label）；列表 role=listbox（条目 role=option、
+       当前页 aria-selected、键盘候选 aria-activedescendant 由 viewer.js 动态维护） -->
+  <div id="toc-backdrop" hidden></div>
+  <aside id="toc-drawer" hidden role="dialog" aria-label="PDF 目录">
+    <div id="toc-head">
+      <span>目录</span>
+      <button id="toc-close" class="tbtn" type="button" title="关闭目录（Esc / t）">×</button>
+    </div>
+    <nav id="toc-list" role="listbox" aria-label="目录条目"></nav>
+    <!-- R21：抽屉右缘 6px 拖拽把手（pointer 拖拽调宽 + localStorage rv:pdf:tocw 记忆） -->
+    <div id="toc-resizer" class="toc-resizer" title="拖拽调整目录宽度"></div>
+  </aside>
+  <!-- 取词气泡/收藏/朗读：与新闻站共用同一份 content.js。
+       R9：module（viewer.js）与 defer 脚本同按文档顺序在解析完成后执行，故把 viewer.js
+       放在前面——它顶部的 matchMedia 桥接层必须先于 content.js 就位，气泡深色才能跟随
+       阅读器手动主题（body.theme-dark / theme-light）。 -->
+  <script type="module" src="viewer.js"></script>
+  <script defer src="../lib/local-dict.js"></script>
+  <script defer src="../content/content.js"></script>
+</body>
+</html>

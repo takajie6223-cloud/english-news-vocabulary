@@ -1,0 +1,852 @@
+/* 取词气泡与浮动条 — 纸感 + 路透橙 */
+.rv-root {
+  all: initial;
+  font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+}
+
+.rv-bubble {
+  position: fixed;
+  z-index: 2147483000;
+  min-width: 220px;
+  max-width: 340px;
+  /* 与 content.js 内 shadow 版同步（1.5.2）：高度上限 + 内部滚动 */
+  max-height: calc(100vh - 24px);
+  overflow-y: auto;
+  background: #ffffff;
+  color: #1a1a18;
+  border: 1px solid #e6e6e0;
+  border-radius: 12px;
+  box-shadow: 0 8px 28px rgba(26, 26, 24, 0.12);
+  padding: 12px 14px;
+  font-size: 14px;
+  line-height: 1.45;
+  opacity: 0;
+  transform: translateY(6px);
+  transition: opacity 0.08s ease, transform 0.08s ease;
+  pointer-events: auto;
+}
+
+.rv-bubble.rv-show {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.rv-word {
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 20px;
+  font-weight: 600;
+  color: #1a1a18;
+  margin: 0 0 2px;
+  word-break: break-word;
+}
+
+/* 单词行：词左、线条喇叭紧跟其后约 3 空格（不贴气泡右缘） */
+.rv-word-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  margin: 0 0 2px;
+}
+
+.rv-word-row .rv-word {
+  min-width: 0;
+  margin: 0;
+}
+
+.rv-speak-btn {
+  all: unset;
+  box-sizing: border-box;
+  flex: none;
+  cursor: pointer;
+  border-radius: 8px;
+  padding: 4px 5px;
+  margin-top: 2px;
+  color: #8a8a82;
+  line-height: 0;
+  transition: color 0.15s ease, transform 0.15s ease, background 0.15s ease;
+}
+
+.rv-speak-btn:hover {
+  color: #1a1a18;
+  background: #f2f2ee;
+  transform: scale(1.08);
+}
+
+.rv-speak-btn svg {
+  display: block;
+  width: 16px;
+  height: 16px;
+}
+
+.rv-phonetic {
+  color: #8a8a82;
+  font-size: 12px;
+  margin: 0 0 6px;
+}
+
+.rv-meta {
+  color: #5c5c56;
+  font-size: 13px;
+  margin: 0 0 4px;
+}
+
+.rv-pos {
+  display: inline-block;
+  background: #f3f3ee;
+  border-radius: 4px;
+  padding: 0 6px;
+  margin-right: 6px;
+  font-size: 12px;
+  color: #5c5c56;
+}
+
+.rv-meaning {
+  font-size: 15px;
+  color: #1a1a18;
+  margin: 0 0 4px;
+}
+
+.rv-def {
+  font-size: 12px;
+  color: #8a8a82;
+  margin: 0 0 8px;
+}
+
+.rv-sentence-box {
+  background: #fafaf8;
+  border-radius: 8px;
+  padding: 8px 10px;
+  margin: 0 0 8px;
+  max-height: 96px;
+  overflow: auto;
+}
+
+.rv-sentence-en {
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 13px;
+  color: #1a1a18;
+  margin: 0 0 4px;
+}
+
+.rv-sentence-zh {
+  font-size: 13px;
+  color: #5c5c56;
+  margin: 0;
+}
+
+.rv-actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.rv-btn {
+  all: unset;
+  box-sizing: border-box;
+  cursor: pointer;
+  border-radius: 8px;
+  padding: 6px 10px;
+  font-size: 13px;
+  background: #f3f3ee;
+  color: #1a1a18;
+  transition: background 0.12s ease, transform 0.12s ease;
+}
+
+.rv-btn:hover {
+  background: #e8e8e0;
+}
+
+.rv-btn.rv-primary {
+  background: #fa6400;
+  color: #fff;
+}
+
+.rv-btn.rv-primary:hover {
+  background: #e85a00;
+}
+
+.rv-btn.rv-saved {
+  background: #fff4ec;
+  color: #fa6400;
+  border: 1px solid #ffd2b0;
+}
+
+.rv-btn.rv-star {
+  font-size: 16px;
+  padding: 4px 10px;
+  line-height: 1.2;
+}
+
+.rv-btn.rv-star.rv-pop {
+  animation: rv-pop 0.28s ease;
+}
+
+@keyframes rv-pop {
+  0% { transform: scale(1); }
+  40% { transform: scale(1.18); }
+  100% { transform: scale(1); }
+}
+
+.rv-hint {
+  margin-left: auto;
+  font-size: 11px;
+  color: #b0b0a8;
+}
+
+.rv-status {
+  font-size: 12px;
+  color: #8a8a82;
+  margin: 6px 0 0;
+}
+
+.rv-error {
+  color: #c92a2a;
+}
+
+.rv-dock {
+  position: fixed;
+  right: 18px;
+  bottom: 18px;
+  z-index: 2147482999;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: #ffffff;
+  border: 1px solid #e6e6e0;
+  border-radius: 999px;
+  box-shadow: 0 6px 20px rgba(26, 26, 24, 0.1);
+  padding: 8px 12px;
+  font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  font-size: 13px;
+  color: #1a1a18;
+  cursor: pointer;
+  user-select: none;
+  transition: transform 0.12s ease;
+}
+
+.rv-dock[hidden],
+.rv-dock.rv-dock-hidden {
+  display: none;
+}
+
+.rv-dock:hover {
+  transform: translateY(-1px);
+}
+
+.rv-dock-star {
+  color: #fa6400;
+  font-size: 14px;
+}
+
+.rv-dock-count {
+  font-variant-numeric: tabular-nums;
+}
+
+/* R9 段译开关「段」：与今日胶囊同底色圆角的小按钮（dock 内 flex 排布），
+   hover 提亮；开启时橙色描边。dock 在闭式 Shadow DOM 内，实际生效的是
+   content.js 内 CSS 模板的同款规则——这里同步一份保持两处一致 */
+.rv-dock-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 7px;
+  margin-left: 2px;
+  background: #f3f3ee;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  font-size: 12px;
+  line-height: 1;
+  color: #5c5c56;
+  cursor: pointer;
+  user-select: none;
+}
+
+.rv-dock-btn:hover {
+  background: #e8e8e0;
+  color: #1a1a18;
+}
+
+.rv-dock-btn.rv-on {
+  background: #fff4ec;
+  border-color: #fa6400;
+  color: #fa6400;
+}
+
+/* R10 段译进行中：队列消化期间「段」按钮轻微呼吸（opacity 0.6↔1，1.2s 循环），空闲移除。
+   dock 在闭式 Shadow DOM 内，实际生效的是 content.js 内 CSS 模板的同款规则——同步一份 */
+.rv-dock-btn.rv-working {
+  animation: rv-breathe 1.2s ease-in-out infinite;
+}
+
+.rv-dock-close {
+  all: unset;
+  box-sizing: border-box;
+  cursor: pointer;
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin-left: 2px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  font-size: 13px;
+  line-height: 1;
+  color: #8a8a82;
+}
+
+.rv-dock-close:hover {
+  background: #f3f3ee;
+  color: #1a1a18;
+}
+
+.rv-dock-close:focus-visible {
+  outline: 2px solid #fa6400;
+  outline-offset: 1px;
+}
+
+@keyframes rv-breathe {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.6; }
+}
+
+.rv-loading::after {
+  content: '…';
+}
+
+/* 实体附注行：知名专名的标准译名+身份（Wikidata 实体层，1.4.26） */
+.rv-entity { font-size: 13px; color: #6b6b64; margin: 2px 0 4px; padding-left: 8px; border-left: 2px solid #cfcda4; }
+
+/* 词频徽章：高频/中频/低频 + 语料排名 + 柯林斯星级 + 牛津3000（1.4.27） */
+.rv-freq {
+  flex: none;
+  align-self: center;
+  margin-left: auto;
+  font-size: 11px;
+  line-height: 1.4;
+  color: #8a6d1a;
+  background: #f5ecd0;
+  border: 1px solid #e3d5a8;
+  border-radius: 6px;
+  padding: 2px 7px;
+  white-space: nowrap;
+}
+
+/* 个人例句块：用户读过的报道里挖出的真实例句（1.4.27） */
+.rv-example {
+  margin: 6px 0 8px;
+  padding: 7px 9px;
+  background: #f7f8f2;
+  border-left: 2px solid #b8c4a8;
+  border-radius: 4px;
+}
+.rv-example-en {
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 13px;
+  line-height: 1.45;
+  color: #1a1a18;
+  margin: 0;
+}
+.rv-example-src {
+  font-size: 12px;
+  color: #8a8a7d;
+  margin: 3px 0 0;
+}
+
+/* 义项分条展示（1.4.28）：多义项逐条编号，替代「；」连排 */
+.rv-senses { margin: 0 0 4px; }
+.rv-sense { font-size: 15px; line-height: 1.5; color: #1a1a18; margin: 0 0 3px; padding-left: 18px; position: relative; }
+.rv-sense-no {
+  position: absolute;
+  left: 0;
+  top: 2px;
+  font-size: 11px;
+  color: #a09f92;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 高频词搭配栏（1.4.29）：真实词组搭配 + 中文对应 */
+.rv-colloc {
+  margin: 5px 0 7px;
+  padding: 6px 9px;
+  background: #eff3f6;
+  border-left: 2px solid #a8bcc8;
+  border-radius: 4px;
+  font-size: 12px;
+  line-height: 1.8;
+}
+.rv-colloc-t { font-weight: 600; color: #55677a; margin-right: 4px; }
+.rv-colloc-p { display: inline-block; margin: 0 9px 0 0; color: #24343f; }
+.rv-colloc-p i { font-style: normal; color: #8a99a5; margin-left: 3px; }
+
+/* 词源栏（1.4.29）：一句中文词源 */
+.rv-etym {
+  font-size: 12px;
+  line-height: 1.6;
+  color: #4a4438;
+  background: #f6f2e8;
+  border-left: 2px solid #c9b98a;
+  border-radius: 4px;
+  padding: 5px 9px;
+  margin: 5px 0 7px;
+}
+.rv-etym-t { font-weight: 600; color: #8a7a4a; margin-right: 4px; }
+
+/* YouTube 双语字幕浮层（1.5.0）：独立于原字幕，pointer-events:none 不挡单击取词 */
+.rv-yt-zh {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: 12%;
+  max-width: 80%;
+  z-index: 59;
+  pointer-events: none;
+  box-sizing: border-box;
+  display: none;
+  background: rgba(8, 8, 8, 0.6);
+  color: #fff;
+  font-family: 'YouTube Noto', Roboto, -apple-system, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  font-size: 18px;
+  line-height: 1.5;
+  padding: 6px 12px;
+  border-radius: 8px;
+  text-align: center;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
+  white-space: pre-wrap;
+}
+
+/* R14 通用 HTML5 视频站（bilibili/TED/vimeo 等）：双语字幕译文浮层与「译」开关
+   直接复用上方 .rv-yt-zh 与 Shadow DOM 里的 .rv-yt-toggle/.rv-dark 规则（深浅两套
+   与 YouTube 完全同款，不新增站点专属皮肤）。唯一差异：通用站的播放器控件条
+   z-index 层级不一时译文可能被压住，加 .rv-yt-zh-generic 抬高一层
+   （bpx/vp 控件条在同播放器容器 stacking context 内，3000 足以覆盖）；
+   YouTube 不加该类，浮层维持 z-index:59 原位（回归不动）。
+   开关贴播放器容器右下角的坐标换算在 content.js ytPlaceToggle()，无新增样式 */
+.rv-yt-zh-generic {
+  z-index: 3000;
+}
+
+/* 页内生词荧光标记（1.6 R2）：生词本已收录词在正文中的回顾标记。
+   低调琥珀下划线式（不用大面积底色）；点它走普通双击/单击取词路径，不拦默认事件 */
+.rv-hl {
+  background: linear-gradient(transparent 62%, rgba(250, 100, 0, 0.28) 62%);
+  color: inherit;
+  cursor: pointer;
+}
+
+/* —— 段落对照阅读模式（R9 段译）——
+   译文块是亮 DOM 注入（block 追加在原段之后，原文不动），样式只在这里，
+   不进 content.js 的 shadow 模板。深浅两套与 .rv-dark 对齐：块上挂 .rv-dark
+   （复用 1.8 的 systemPrefersDark 判定，创建时与系统主题切换时同步）。
+   取词兼容：块内中文不是英文词（isWordChar 只认 A-Za-z）不会弹取词气泡；
+   荧光扫描的 HL_SKIP_SEL 已把 .rv-para-zh 排除，译文里绝不打荧光 */
+.rv-para-zh {
+  font-size: 0.92em;
+  line-height: 1.6;
+  color: #5c5c56;
+  background: #fafaf8;
+  border-left: 2px solid #fa6400;
+  padding: 6px 10px;
+  margin: 6px 0 10px;
+  border-radius: 0 6px 6px 0;
+  max-width: 75ch;
+  box-sizing: border-box;
+  word-break: break-word;
+  transition: opacity 0.5s ease;
+}
+
+.rv-para-zh.rv-dark {
+  color: #a5a59c;
+  background: #2c2c29;
+}
+
+/* 翻译中占位：浅灰斜体「…」 */
+.rv-para-zh.rv-para-zh-loading {
+  color: #a0a098;
+  font-style: italic;
+  background: transparent;
+  border-left-color: #e3d5c8;
+}
+
+.rv-para-zh.rv-para-zh-loading.rv-dark {
+  color: #7d7d75;
+  background: transparent;
+  border-left-color: #4a4438;
+}
+
+/* 失败态：占位替换为「（本段翻译失败）」，10s 后加 .rv-para-zh-out 淡出移除 */
+.rv-para-zh.rv-para-zh-fail {
+  color: #b04a3a;
+  background: #faf1ec;
+}
+
+.rv-para-zh.rv-para-zh-fail.rv-dark {
+  color: #ff7b6b;
+  background: #332624;
+}
+
+.rv-para-zh.rv-para-zh-out {
+  opacity: 0;
+}
+
+/* 气泡拖动中（1.7）：按住标题行拖动整卡跟随；move 光标与禁文本选中只在拖动期间生效，
+   平时标题行 cursor 保持默认（不暗示可拖，避免干扰正常取词点击） */
+.rv-bubble.rv-dragging {
+  cursor: move;
+  user-select: none;
+}
+
+/* —— 深色模式（1.8，跟随系统）：matchMedia 命中 dark 时给 bubble/dock/译开关挂 .rv-dark，
+   覆盖全部写在 .rv-dark 作用域里；主按钮橙（#fa6400）保持不变。
+   注意 .rv-dark .rv-btn 与 .rv-btn.rv-primary 同权重（0,2,0）且本块在后，
+   所以主按钮/已藏态必须在通用 .rv-btn 深色规则之后按更高权重重申。
+   本块与 content.js 内 shadow CSS 模板末尾的深色块逐字同步 —— */
+.rv-bubble.rv-dark {
+  background: #242422;
+  color: #e8e8e2;
+  border-color: #3a3a36;
+  box-shadow: 0 10px 32px rgba(0, 0, 0, 0.55);
+}
+.rv-dark .rv-word { color: #e8e8e2; }
+.rv-dark .rv-phonetic { color: #a5a59c; }
+.rv-dark .rv-meta { color: #a5a59c; }
+.rv-dark .rv-pos { background: #33332e; color: #a5a59c; }
+.rv-dark .rv-meaning { color: #e8e8e2; }
+.rv-dark .rv-def { color: #a5a59c; }
+.rv-dark .rv-sentence-box { background: #2c2c29; }
+.rv-dark .rv-sentence-en { color: #e8e8e2; }
+.rv-dark .rv-sentence-zh { color: #a5a59c; }
+.rv-dark .rv-speak-btn { color: #a5a59c; }
+.rv-dark .rv-speak-btn:hover { color: #e8e8e2; background: #33332e; }
+.rv-dark .rv-btn { background: #33332e; color: #e8e8e2; }
+.rv-dark .rv-btn:hover { background: #3e3e38; }
+.rv-dark .rv-btn.rv-primary,
+.rv-dark .rv-btn.rv-primary:hover { color: #fff; }
+.rv-dark .rv-btn.rv-primary { background: #fa6400; }
+.rv-dark .rv-btn.rv-primary:hover { background: #e85a00; }
+.rv-dark .rv-btn.rv-saved { background: #3a2c1e; color: #ff9a55; border-color: #8a5a2e; }
+.rv-dark .rv-hint { color: #7d7d75; }
+.rv-dark .rv-status { color: #a5a59c; }
+.rv-dark .rv-error { color: #ff7b6b; }
+.rv-dock.rv-dark {
+  background: #242422;
+  color: #e8e8e2;
+  border-color: #3a3a36;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+}
+/* R9 段译按钮深色同套；rv-on 橙色描边压过深色底，置于其后 */
+.rv-dark .rv-dock-btn { background: #33332e; color: #a5a59c; }
+.rv-dark .rv-dock-btn:hover { background: #3e3e38; color: #e8e8e2; }
+.rv-dark .rv-dock-btn.rv-on { background: #3a2c1e; border-color: #fa6400; color: #ff9a55; }
+.rv-dark .rv-dock-close { color: #8a8a80; }
+.rv-dark .rv-dock-close:hover { background: #33332e; color: #e8e8e2; }
+/* 「译」开关深色同套；rv-on 橙色态要压过深色底，置于其后 */
+.rv-yt-toggle.rv-dark {
+  background: #242422;
+  color: #a5a59c;
+  border-color: #3a3a36;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5);
+}
+.rv-yt-toggle.rv-dark.rv-on { background: #fa6400; border-color: #fa6400; color: #fff; }
+/* 词频 chip：深色底 + 提亮一档的暗金 */
+.rv-dark .rv-freq { color: #d9c07a; background: #33301f; border-color: #55502e; }
+.rv-dark .rv-entity { color: #a5a59c; border-left-color: #8a8862; }
+/* 义项列表/编号/折叠按钮：正文提亮，不许深色底上黑字 */
+.rv-dark .rv-sense { color: #e8e8e2; }
+.rv-dark .rv-sense-no { color: #99988a; }
+.rv-dark .rv-more { color: #fa6400; }
+.rv-dark .rv-more:hover { color: #ff8a3d; }
+/* 搭配块：深蓝灰底，左边框提亮一档 */
+.rv-dark .rv-colloc { background: #2a3038; border-left-color: #7e9ab0; }
+.rv-dark .rv-colloc-t { color: #9db3c4; }
+.rv-dark .rv-colloc-p { color: #c5d2dc; }
+.rv-dark .rv-colloc-p i { color: #8fa0ac; }
+/* 词源块：深棕底 */
+.rv-dark .rv-etym { color: #cfc4a8; background: #302c22; border-left-color: #a89468; }
+.rv-dark .rv-etym-t { color: #c0a868; }
+/* 例句块：深绿灰底 */
+.rv-dark .rv-example { background: #2c2f28; border-left-color: #8fa07a; }
+.rv-dark .rv-example-en { color: #e8e8e2; }
+.rv-dark .rv-example-zh { color: #9db39f; }
+.rv-dark .rv-example-src { color: #8f8f80; }
+/* 词形块 */
+.rv-dark .rv-inflect { color: #b4c6d4; background: #293036; border-left-color: #7e9ab0; }
+.rv-dark .rv-inflect-t { color: #9db3c4; }
+/* 本句义块：深橙底，橙色左边框不变 */
+.rv-dark .rv-ctx { color: #e8e8e2; background: #342a1e; border-left-color: #fa6400; }
+.rv-dark .rv-ctx-t { color: #fa6400; }
+/* 同反义块 */
+.rv-dark .rv-syn { color: #b0c8b4; background: #283228; border-left-color: #7ea87e; }
+.rv-dark .rv-syn-t { color: #8fc49a; }
+/* 来源行 */
+.rv-dark .rv-srcline { color: #8a8a80; }
+/* 收藏选义项 picker */
+.rv-dark .rv-picker { background: #2e2a24; border-color: #6e5236; }
+.rv-dark .rv-picker-t { color: #c9a45f; }
+.rv-dark .rv-pick-rec { background: #3a2c1e; border-color: #9a6a3a; }
+
+/* —— R39 字幕逐句列表浮层（精听列表）：dock「列」按钮开关的右侧 dialog。
+   浮层与 dock/气泡同在闭式 Shadow DOM 内，实际生效的是 content.js 内 CSS 模板的
+   同款规则——这里同步一份保持两处一致（与 .rv-dock-btn 同款约定）。
+   z-index 惯例：气泡 2147483000 > dock/译开关 2147482999 > 浮层 2147482998，
+   浮层展开时「列」按钮与气泡永远在其上层可点可关 —— */
+.rv-sublist {
+  position: fixed; top: 0; right: 0; bottom: 0;
+  width: min(380px, 88vw);
+  z-index: 2147482998;
+  display: flex; flex-direction: column;
+  background: #ffffff; color: #1a1a18;
+  border-left: 1px solid #e6e6e0;
+  box-shadow: -8px 0 24px rgba(26, 26, 24, 0.12);
+  box-sizing: border-box;
+  font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  pointer-events: auto;
+}
+.rv-sublist[hidden] { display: none; }
+.rv-sublist-head {
+  flex: none; display: flex; align-items: center; gap: 8px;
+  padding: 10px 12px; border-bottom: 1px solid #ececea;
+}
+.rv-sublist-title { font-weight: 600; font-size: 13px; }
+.rv-sublist-count {
+  margin-left: auto; font-size: 11px; color: #8a8a82;
+  font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+/* R40 采集态提示（独立 span #rv-sublist-live）：「· 采集中」/空——头部读作
+   「12 句 · 采集中」/「12 句」，行数计数仍走既有 #rv-sublist-count 不动 */
+.rv-sublist-live { flex: none; font-size: 11px; color: #fa6400; white-space: nowrap; }
+.rv-sublist-close {
+  all: unset; box-sizing: border-box; cursor: pointer; flex: none;
+  width: 22px; height: 22px; display: inline-flex; align-items: center; justify-content: center;
+  border-radius: 999px; font-size: 12px; line-height: 1;
+  background: #f3f3ee; color: #5c5c56;
+}
+.rv-sublist-close:hover { background: #e8e8e0; color: #1a1a18; }
+/* 列表滚动：overscroll-behavior contain 防止滚到头链式带动页面滚动（不翻页）；
+   内部滚动事件冒出 shadow 时 target=host，window scroll 关气泡链路按此放行（不关气泡） */
+.rv-sublist-body {
+  flex: 1 1 auto; overflow-y: auto; overscroll-behavior: contain;
+  padding: 6px 0 12px;
+}
+.rv-sublist-row {
+  display: flex; align-items: flex-start; gap: 8px;
+  padding: 7px 12px 7px 10px; cursor: pointer;
+  border-left: 2px solid transparent;
+}
+.rv-sublist-row:hover { background: #f7f7f4; }
+.rv-sublist-row.rv-sublist-cur { border-left-color: #fa6400; background: #fff4ec; }
+.rv-sublist-time {
+  flex: none; min-width: 38px; text-align: right;
+  font-size: 11px; line-height: 1.9; color: #8a8a82;
+  font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+.rv-sublist-time.rv-sublist-no-t { color: #b0b0a8; }
+.rv-sublist-main { flex: 1 1 auto; min-width: 0; }
+.rv-sublist-en {
+  margin: 0;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 13px; line-height: 1.45; color: #1a1a18;
+  word-break: break-word;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+.rv-sublist-zh {
+  margin: 2px 0 0; font-size: 12px; line-height: 1.4; color: #5c5c56;
+  word-break: break-word;
+  display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden;
+}
+.rv-sublist-zh.rv-sublist-zh-empty { color: #b0b0a8; }
+.rv-sublist-star {
+  all: unset; box-sizing: border-box; cursor: pointer; flex: none;
+  width: 24px; height: 24px; margin-top: 2px;
+  display: inline-flex; align-items: center; justify-content: center;
+  border-radius: 999px; font-size: 14px; line-height: 1; color: #b0b0a8;
+}
+.rv-sublist-star:hover { background: #f3f3ee; color: #fa6400; }
+.rv-sublist-star.rv-sublist-star-on { color: #fa6400; }
+.rv-sublist-empty {
+  margin: 0; padding: 28px 16px; text-align: center;
+  font-size: 12px; line-height: 1.6; color: #8a8a82;
+}
+/* 逐句列表深色同套 */
+.rv-sublist.rv-dark {
+  background: #242422; color: #e8e8e2;
+  border-left-color: #3a3a36;
+  box-shadow: -8px 0 24px rgba(0, 0, 0, 0.5);
+}
+.rv-dark .rv-sublist-head { border-bottom-color: #3a3a36; }
+.rv-dark .rv-sublist-count { color: #a5a59c; }
+.rv-dark .rv-sublist-live { color: #ff9a55; }
+.rv-dark .rv-sublist-close { background: #33332e; color: #a5a59c; }
+.rv-dark .rv-sublist-close:hover { background: #3e3e38; color: #e8e8e2; }
+.rv-dark .rv-sublist-row:hover { background: #2c2c29; }
+.rv-dark .rv-sublist-row.rv-sublist-cur { background: #3a2c1e; border-left-color: #fa6400; }
+.rv-dark .rv-sublist-time { color: #a5a59c; }
+.rv-dark .rv-sublist-time.rv-sublist-no-t { color: #7d7d75; }
+.rv-dark .rv-sublist-en { color: #e8e8e2; }
+.rv-dark .rv-sublist-zh { color: #a5a59c; }
+.rv-dark .rv-sublist-zh.rv-sublist-zh-empty { color: #7d7d75; }
+.rv-dark .rv-sublist-star { color: #7d7d75; }
+.rv-dark .rv-sublist-star:hover { background: #33332e; color: #ff9a55; }
+.rv-dark .rv-sublist-star.rv-sublist-star-on { color: #ff9a55; }
+.rv-dark .rv-sublist-empty { color: #a5a59c; }
+
+/* 句法拆解块 */
+.rv-syntax {
+  margin: 6px 0 8px;
+  padding: 8px 10px;
+  background: #f4f7fb;
+  border-left: 3px solid #3b6ea5;
+  border-radius: 6px;
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: #1f2d3d;
+}
+.rv-syntax-t { font-weight: 700; color: #3b6ea5; margin-bottom: 4px; }
+.rv-syntax-row { margin: 2px 0; }
+.rv-syntax-clauses { margin: 4px 0 0; padding-left: 16px; }
+.rv-syntax-clauses li { margin: 2px 0; }
+.rv-dark .rv-syntax { background: #262e38; border-left-color: #6ea4dc; color: #dce6f0; }
+.rv-dark .rv-syntax-t { color: #7db4ec; }
+
+/* 荧光悬浮迷你卡 */
+.rv-hl-tip {
+  position: fixed;
+  z-index: 2147483001;
+  display: none;
+  align-items: center;
+  gap: 8px;
+  max-width: 300px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #1a1a18;
+  border: 1px solid #e6e6e0;
+  box-shadow: 0 6px 18px rgba(26, 26, 24, 0.14);
+  font-size: 12.5px;
+  line-height: 1.4;
+  pointer-events: auto;
+  font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+}
+.rv-hl-tip.rv-show { display: flex; }
+.rv-hl-tip-w { font-weight: 600; font-family: Georgia, serif; }
+.rv-hl-tip-ph { color: #8a8a82; font-size: 11.5px; }
+.rv-hl-tip-m { color: #4a4a44; }
+.rv-hl-tip-speak {
+  all: unset; cursor: pointer; font-size: 13px; padding: 2px 4px; border-radius: 4px;
+}
+.rv-hl-tip-speak:hover { background: #f2f2ee; }
+.rv-hl-tip.rv-dark { background: #242422; color: #e8e8e2; border-color: #3a3a36; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.55); }
+.rv-hl-tip.rv-dark .rv-hl-tip-ph { color: #a5a59c; }
+.rv-hl-tip.rv-dark .rv-hl-tip-m { color: #d6d6ce; }
+.rv-hl-tip.rv-dark .rv-hl-tip-speak:hover { background: #33332e; }
+
+/* 字幕逐句面板扩展工具条 */
+.rv-sublist-controls, .rv-sublist-tools {
+  flex: none;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 6px 12px;
+  border-bottom: 1px solid #ececea;
+}
+.rv-sublist-pill {
+  all: unset;
+  box-sizing: border-box;
+  cursor: pointer;
+  padding: 3px 8px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  background: #f3f3ee;
+  color: #5c5c56;
+  border: 1px solid transparent;
+}
+.rv-sublist-pill:hover { background: #e8e8e0; color: #1a1a18; }
+.rv-sublist-pill.rv-on { background: #fff4ec; border-color: #fa6400; color: #fa6400; }
+.rv-sublist-search {
+  width: 100%;
+  box-sizing: border-box;
+  border: 1px solid #e0e0d8;
+  border-radius: 6px;
+  padding: 4px 8px;
+  font-size: 12px;
+  background: #fafaf8;
+  color: #1a1a18;
+  outline: none;
+}
+.rv-sublist-search:focus { border-color: #fa6400; }
+.rv-dark .rv-sublist-controls, .rv-dark .rv-sublist-tools { border-bottom-color: #3a3a36; }
+.rv-dark .rv-sublist-pill { background: #33332e; color: #a5a59c; }
+.rv-dark .rv-sublist-pill:hover { background: #3e3e38; color: #e8e8e2; }
+.rv-dark .rv-sublist-pill.rv-on { background: #3a2c1e; border-color: #fa6400; color: #ff9a55; }
+.rv-dark .rv-sublist-search { background: #2c2c29; border-color: #44443f; color: #e8e8e2; }
+
+/* 通用 HTML5 <track> 字幕层 */
+.rv-html5-caption {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: 18%;
+  max-width: 82%;
+  z-index: 2999;
+  background: rgba(8, 8, 8, 0.72);
+  color: #fff;
+  padding: 5px 12px;
+  border-radius: 6px;
+  font-size: 18px;
+  line-height: 1.45;
+  text-align: center;
+  cursor: pointer;
+  user-select: text;
+}
+
+/* 纯净精读模式浮层 */
+.rv-reader-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 2147482995;
+  display: flex;
+  flex-direction: column;
+  background: #f6f4ec;
+  color: #1f1e1a;
+  font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+}
+.rv-reader-overlay.rv-reader-paper { background: #fbf8f1; color: #26231d; }
+.rv-reader-overlay.rv-reader-dark { background: #1e1e1c; color: #e2e0d8; }
+.rv-reader-bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 18px;
+  border-bottom: 1px solid rgba(128, 128, 120, 0.22);
+  background: inherit;
+  font-size: 13px;
+}
+.rv-reader-bar-title { font-weight: 600; margin-right: auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rv-reader-tbtn {
+  border: 1px solid rgba(128, 128, 120, 0.3);
+  background: transparent;
+  color: inherit;
+  border-radius: 6px;
+  padding: 4px 10px;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+.rv-reader-tbtn:hover { background: rgba(128, 128, 120, 0.12); }
+.rv-reader-tbtn.rv-on { border-color: #fa6400; color: #fa6400; }
+.rv-reader-scroll { flex: 1 1 auto; overflow-y: auto; padding: 28px 20px 80px; }
+.rv-reader-article {
+  margin: 0 auto;
+  max-width: var(--rv-reader-w, 700px);
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: var(--rv-reader-fs, 18px);
+  line-height: 1.78;
+}
+.rv-reader-article h1 { font-size: 1.7em; line-height: 1.3; margin: 0 0 10px; }
+.rv-reader-byline { font-family: sans-serif; font-size: 0.8em; opacity: 0.72; margin: 0 0 24px; }
+.rv-reader-article p, .rv-reader-article blockquote, .rv-reader-article li { margin: 0 0 1em; }
+.rv-reader-article blockquote { padding-left: 14px; border-left: 3px solid #fa6400; opacity: 0.88; }

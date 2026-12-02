@@ -1,0 +1,11 @@
+# local backups & build leftovers
+*.bak*
+.bak/
+releases/
+*.zip
+node_modules/
+.DS_Store
+*.muse-github-snapshot-sync.json
+*.muse-github-snapshot-sync.json.tmp-*
+# personal data (never commit)
+**/examples-personal.json.bak

@@ -1,0 +1,85 @@
+{
+  "generated": "2026-10-06",
+  "ext": "1.65.0",
+  "files": [
+    {
+      "f": "collocations.json",
+      "kb": 3834,
+      "mtime": "2026-10-04",
+      "n": 20000
+    },
+    {
+      "f": "ecdict-common.json",
+      "kb": 9646,
+      "mtime": "2026-10-06",
+      "n": 49108
+    },
+    {
+      "f": "ecdict-full.json",
+      "kb": 26289,
+      "mtime": "2026-10-03",
+      "n": 332233
+    },
+    {
+      "f": "ecdict-phrases.json",
+      "kb": 2970,
+      "mtime": "2026-10-03",
+      "n": 44054
+    },
+    {
+      "f": "entity.json",
+      "kb": 9521,
+      "mtime": "2026-10-06",
+      "n": 91609
+    },
+    {
+      "f": "etymology.json",
+      "kb": 2086,
+      "mtime": "2026-10-05",
+      "n": 20000
+    },
+    {
+      "f": "examples-common.json",
+      "kb": 3637,
+      "mtime": "2026-10-06",
+      "n": 20000
+    },
+    {
+      "f": "examples-personal.json",
+      "kb": 325,
+      "mtime": "2026-10-06",
+      "n": 970
+    },
+    {
+      "f": "finance.json",
+      "kb": 341,
+      "mtime": "2026-10-06",
+      "n": 2492
+    },
+    {
+      "f": "inflection.json",
+      "kb": 410,
+      "mtime": "2026-10-06",
+      "n": 7747
+    },
+    {
+      "f": "lemma-full.json",
+      "kb": 469,
+      "mtime": "2026-11-12",
+      "n": 18130
+    },
+    {
+      "f": "lemma-map.json",
+      "kb": 799,
+      "mtime": "2026-09-30",
+      "n": null
+    },
+    {
+      "f": "synonym.json",
+      "kb": 1252,
+      "mtime": "2026-10-06",
+      "n": 23569
+    }
+  ],
+  "note": "1.6.0 迭代：R1性能/R2荧光/R3视频三件套/R4生词本强化/阅读器升级"
+}

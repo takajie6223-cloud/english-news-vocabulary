@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>设置 · 新闻取词生词本</title>
+  <link rel="stylesheet" href="options.css" />
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <h1>设置</h1>
+      <p class="sub">新闻取词生词本 · 本地优先，设置使用 chrome.storage.sync 同步</p>
+    </header>
+
+    <!-- R11 锚点导航条：点击平滑滚动到对应分组卡片。
+         顺序与下方卡片物理顺序一致（R9 验收锁定「Anki 本地推送」必须紧跟「数据管理」，故 Anki 排在数据之后；
+         R12 诊断卡排在 Anki 之后、高级组之前，不动该相邻约束） -->
+    <nav class="sec-nav" id="sec-nav" aria-label="设置分组导航">
+      <a href="#sec-capture">取词</a>
+      <a href="#sec-appearance">外观与朗读</a>
+      <a href="#sec-learning">学习偏好</a>
+      <a href="#sec-llm">本机模型</a>
+      <a href="#sec-data">数据</a>
+      <a href="#sec-anki">Anki</a>
+      <a href="#sec-diag">诊断</a>
+      <a href="#sec-advanced">高级</a>
+    </nav>
+
+    <section class="card">
+      <h2 id="sec-capture">取词</h2>
+      <label class="row">
+        <span>翻译源</span>
+        <select id="translateSource">
+          <option value="auto">自动（本地词典 → 谷歌 → 备用源 → 本机模型兜底）</option>
+          <option value="google">Google（联网快，最常用）</option>
+          <option value="mymemory">MyMemory（备用在线源，稍慢）</option>
+          <option value="localOnly">仅本地词典（完全离线，查不到不译）</option>
+          <option value="localLLM">本地词典 + 本机模型（不走在线翻译）</option>
+        </select>
+      </label>
+      <label class="row">
+        <span>取词触发</span>
+        <select id="lookupTrigger" aria-label="取词触发方式">
+          <option value="click">单击 / 双击单词（默认）</option>
+          <option value="dblclick">仅双击单词</option>
+          <option value="alt-click">Alt + 单击单词</option>
+        </select>
+      </label>
+      <label class="check">
+        <input id="enableSelection" type="checkbox" />
+        <span>划词查词（双击始终可用）</span>
+      </label>
+      <label class="check">
+        <input id="sentenceDefault" type="checkbox" />
+        <span>划选句子时默认整句翻译</span>
+      </label>
+      <label class="check">
+        <input id="hotkeysHint" type="checkbox" />
+        <span>气泡内显示快捷键提示</span>
+      </label>
+    </section>
+
+    <section class="card">
+      <h2 id="sec-appearance">外观与朗读</h2>
+      <label class="row">
+        <span>气泡字号</span>
+        <input id="fontSize" type="range" min="12" max="20" step="1" />
+        <em id="fontSizeVal">15px</em>
+      </label>
+      <label class="row">
+        <span>气泡信息密度</span>
+        <select id="bubbleDensity">
+          <option value="full">完整（释义+搭配+词源+例句）</option>
+          <option value="compact">简洁（音标+释义+例句）</option>
+        </select>
+      </label>
+      <div class="row">
+        <span>朗读嗓音</span>
+        <select id="ttsVoice" aria-label="朗读嗓音"><option value="">自动（推荐）</option></select>
+        <button id="btn-test-voice" type="button">试听</button>
+      </div>
+      <div class="row">
+        <span>朗读语速</span>
+        <select id="ttsRate" aria-label="朗读语速">
+          <option value="0.7">0.7×（慢）</option>
+          <option value="0.85">0.85×（稍慢）</option>
+          <option value="1">1×（默认）</option>
+          <option value="1.15">1.15×（稍快）</option>
+          <option value="1.3">1.3×（快）</option>
+          <option value="1.5">1.5×（很快）</option>
+        </select>
+      </div>
+      <p class="sub" style="margin: -4px 0 8px;">仅列出系统已装英语嗓音；更多可到 系统设置 → 辅助功能 → 朗读内容 → 系统声音 下载（Ava/Zoe 增强版最自然），装好后刷新本页即可选用</p>
+    </section>
+
+    <section class="card">
+      <h2 id="sec-scope">适用范围</h2>
+      <label class="check">
+        <input id="allSites" type="checkbox" />
+        <span>全网站开放（所有网页双击/划词可查）</span>
+      </label>
+      <p class="tip">默认只在内置新闻站生效。开启后所有网页都可取词（会请求「访问所有网站」权限，随时可回来关闭）；不想全开也可以在任意网站右键 → 新闻取词生词本 → 「在本站启用」单独开启。</p>
+      <p class="tip">PDF / ePub 阅读：点工具栏弹窗里的「PDF 阅读器」「ePub 阅读器」，或右键 PDF 链接 → 「在阅读器中打开此 PDF」。</p>
+      <span class="msg" id="allSites-msg" aria-live="polite"></span>
+    </section>
+
+    <!-- 1.6 R4 学习偏好：三项随「保存设置」按钮走 saveSettings → SETTINGS_UPDATED → toContentSettings 广播链路 -->
+    <section class="card">
+      <h2 id="sec-learning">学习偏好</h2>
+      <label class="check">
+        <input id="pageHighlight" type="checkbox" />
+        <span>页内生词荧光标记（文章里已收藏的单词加高亮）</span>
+      </label>
+      <label class="check">
+        <input id="ytPauseOnLookup" type="checkbox" />
+        <span>YouTube 点字幕自动暂停（取词时先暂停播放）</span>
+      </label>
+      <label class="check">
+        <input id="autoPronounceReview" type="checkbox" />
+        <span>复习卡自动朗读（侧栏复习翻到新卡自动读单词）</span>
+      </label>
+      <!-- R16 阅读统计开关（R15 遗留接线）：随「保存设置」走 saveSettings → SETTINGS_UPDATED（content 端已消费） -->
+      <label class="check">
+        <input id="readStatsEnabled" type="checkbox" />
+        <span>记录各站阅读时长（用于概览「今日阅读」统计）</span>
+      </label>
+      <label class="check">
+        <input id="reviewReminder" type="checkbox" />
+        <span>每天 20:00 提醒复习（有待复习词时发系统通知）</span>
+      </label>
+      <!-- R35 复习拼写模式：随「保存设置」走 saveSettings（sidepanel 复习端消费；不进 toContentSettings
+           广播——口径同 fsrsIntervalScale）。默认关，回显 !! 布尔口径与 autoPronounceReview 一致 -->
+      <label class="check">
+        <input id="settings-spelling-mode" type="checkbox" />
+        <span>复习拼写模式（单词卡正面只出中文释义考拼写，句子卡照常翻面）</span>
+      </label>
+      <!-- R17 FSRS 间隔倍率：随「保存设置」走 saveSettings（仅存 sync；不进 toContentSettings/SETTINGS_UPDATED
+           广播——SW 端 REVIEW_GRADE 落账与侧栏预览直接读 settings）。读取时非法值（缺省/非数字/越界 0.5–2.0）
+           回退显示 1×，与 SW 端 clampScale 口径一致 -->
+      <div class="row">
+        <span>复习间隔倍率</span>
+        <select id="fsrsIntervalScale" aria-label="复习间隔倍率">
+          <option value="0.5">0.5×（快速）</option>
+          <option value="0.75">0.75×</option>
+          <option value="1">1×（标准，默认）</option>
+          <option value="1.25">1.25×</option>
+          <option value="1.5">1.5×</option>
+          <option value="2">2.0×（慢速）</option>
+        </select>
+      </div>
+      <p class="tip" style="margin:-4px 0 8px;">调整复习间隔的整体节奏：数值越大遗忘曲线越缓（间隔越长）。</p>
+      <!-- R35 每日新词上限：六档下拉（仿 R17 fsrsIntervalScale 先例），随「保存设置」走 saveSettings（仅存 sync；
+           sidepanel 消费）。读取时非法值（缺省/非数字/越界/不在档位）钳回 0（不限），与侧栏端消费口径一致 -->
+      <div class="row">
+        <span>每日新词上限</span>
+        <select id="settings-daily-new-limit" aria-label="每日新词上限">
+          <option value="0">不限（默认）</option>
+          <option value="5">每天 5 个新词</option>
+          <option value="10">每天 10 个新词</option>
+          <option value="20">每天 20 个新词</option>
+          <option value="30">每天 30 个新词</option>
+          <option value="50">每天 50 个新词</option>
+        </select>
+      </div>
+      <p class="tip" style="margin:-4px 0 8px;">每天进入复习的新词数量上限：按到期先后先到先学，0 表示不限制。</p>
+      <!-- R36 例句填空模式（clozeMode）：随「保存设置」走 saveSettings（sidepanel 复习端消费；不进
+           toContentSettings 广播——口径同 spellingMode）。默认关，回显 !! 布尔口径与 spellingMode 一致。
+           落点：学习偏好卡组尾（拼写模式 → 间隔倍率 → 每日新词上限 → 本控件），照 R35 追加惯例——
+           上方 R17 fsrs 说明 tip 必须保持卡内第一个 p.tip（verify-r17-polish O2 锁定断言），
+           故不在 spellingMode 与 fsrs row 之间插 tip。
+           注意：填空/拼写互斥逻辑在侧栏端实现（开填空自动关拼写），本页只是两个独立开关的存储，tip 仅提示 -->
+      <label class="check">
+        <input id="settings-cloze-mode" type="checkbox" />
+        <span>例句填空模式（单词卡正面出例句挖空考拼写）</span>
+      </label>
+      <p class="tip" style="margin:-4px 0 8px;">例句填空模式：单词卡正面出例句挖空考拼写；与拼写模式互斥，开填空会自动关拼写（互斥在侧栏复习端生效，此处两个开关独立保存）。</p>
+      <!-- R38 查词历史持久化（lookupHistoryPersist）：随「保存设置」走 saveSettings（SW 端 LOOKUP 成功读此键
+           决定是否镜像写 storage.local；不进 toContentSettings 广播——口径同 spellingMode/clozeMode）。
+           默认关，回显 !! 布尔口径与 clozeMode 一致。
+           落点：学习偏好卡组尾（clozeMode → 本控件），照 R35/R36 追加惯例——R17 fsrs 说明 tip 必须保持
+           卡内第一个 p.tip（verify-r17-polish O2 锁定断言），新控件及其 tip 一律落在组尾 tip 之后 -->
+      <label class="check">
+        <input id="settings-lookup-history-persist" type="checkbox" />
+        <span>跨会话保留查词历史（重开浏览器后 popup「最近查词」仍显示之前的记录）</span>
+      </label>
+      <p class="tip" style="margin:-4px 0 8px;">查词历史持久化：默认只存本次浏览器会话（关闭浏览器即清空）；开启后最近 20 条会保留在本机，popup「最近查词」随之显示持久历史（「清空」按钮会一并清掉）。</p>
+      <!-- R40 复习优先（overduePriority）：sidepanel buildDueQueue 排序层消费（复习词先于新词）；
+           默认关，回显 !! 布尔口径同上；不进 toContentSettings。组尾落点同 R35/R36/R38 惯例 -->
+      <label class="check">
+        <input id="settings-overdue-priority" type="checkbox" />
+        <span>复习优先（到期复习词排在未学过的新词前面，先还旧账再学新词）</span>
+      </label>
+      <p class="tip" style="margin:-4px 0 8px;">复习优先：默认按到期时间混排复习词与新词；开启后每次复习先过完全部到期复习词，再进入当日新词。</p>
+      <div class="row">
+        <span>荧光范围</span>
+        <select id="highlightMode" aria-label="页内荧光范围">
+          <option value="all">全部已收藏生词（默认）</option>
+          <option value="learning">仅在学/待复习（忽略已毕业词）</option>
+        </select>
+      </div>
+      <label class="check">
+        <input id="autoPauseShadowing" type="checkbox" />
+        <span>视频逐句停顿跟读（句末自动暂停，便于跟读复述）</span>
+      </label>
+      <p class="tip">这些项点「保存设置」后生效，并同步到已打开的网页；「全网站开放」开关是唯一即时生效的例外。</p>
+    </section>
+
+    <section class="card">
+      <h2 id="sec-llm">本机模型（词表未命中时）</h2>
+      <p class="tip">
+        默认不用模型：<strong>本地词表秒回</strong>，没有的词走 Google。<br/>下面的模型补查可选，不用 Ollama 可整段忽略。<br/>云端 API 走 https，无需 OLLAMA_ORIGINS；密钥仅存本机 local（如 DeepSeek 官方预设）。
+      </p>
+      <label class="check">
+        <input id="enableLLM" type="checkbox" />
+        <span>（可选）启用本机模型补查</span>
+      </label>
+      <div class="preset-row">
+        <button type="button" class="btn" data-preset="ollama">Ollama</button>
+        <button type="button" class="btn" data-preset="lmstudio">LM Studio</button>
+        <button type="button" class="btn" data-preset="vllm">vLLM</button>
+        <!-- R40 第四预设：DeepSeek 官方云端 API（与既有三预设同形制，回填走既有 data-preset 通用处理器：
+             LLM_PRESETS.deepseek → llmBaseUrl=https://api.deepseek.com/v1 + llmModel=deepseek-chat）。
+             不自动写 llmApiKey——密钥需在下方 API Key 框自填，仅存本机 local secrets；
+             title 为 LLM_PRESETS.deepseek.label 文案，悬停提示「需在下方填密钥」 -->
+        <button type="button" class="btn" data-preset="deepseek" title="DeepSeek 官方 API（云端，需在下方填密钥）">DeepSeek</button>
+      </div>
+      <label class="row">
+        <span>Base URL</span>
+        <input id="llmBaseUrl" type="text" placeholder="http://127.0.0.1:11434/v1" />
+      </label>
+      <div class="row">
+        <span>模型</span>
+        <input id="llmModel" type="text" placeholder="qwen3.5:9b" list="llm-model-list" aria-label="模型名称" />
+        <button type="button" class="btn btn-sm" id="btn-fetch-models">拉取模型列表</button>
+      </div>
+      <datalist id="llm-model-list"></datalist>
+      <label class="row">
+        <span>API Key</span>
+        <input id="llmApiKey" type="password" placeholder="本机可留空" autocomplete="off" />
+      </label>
+      <div class="toolbar-row" style="margin-top:8px">
+        <button type="button" class="btn" id="btn-test-llm">测试连接</button>
+        <span class="msg" id="llm-test-msg" aria-live="polite"></span>
+      </div>
+    </section>
+
+    <!-- 1.7 数据管理：chrome.storage.local 占用 / JSON 备份导出 / 清空生词本（危险操作双重确认） -->
+    <section class="card">
+      <h2 id="sec-data">数据管理</h2>
+      <p class="tip" id="storage-usage">本地存储占用：统计中…</p>
+      <div class="storage-meter" id="storage-meter" hidden>
+        <div class="storage-meter-bar"><div class="storage-meter-fill" id="storage-meter-fill"></div></div>
+        <span class="storage-meter-detail" id="storage-meter-detail"></span>
+      </div>
+      <!-- R23 段译缓存：占用统计与清理（rvParaCache，content 端段译持久化，LRU 20 篇/单篇 200 段） -->
+      <p class="tip" id="para-cache-usage">段译缓存占用：统计中…</p>
+      <div class="toolbar-row">
+        <button type="button" class="btn" id="btn-export-json-backup" title="全量备份（含复习进度），可在侧栏「导出 ▾ → 导入备份」恢复">导出 JSON 备份</button>
+        <!-- R20 设置备份：导出/导入设置（与生词本 JSON 备份并排）。导出不含 API Key（密钥绝不进文件）；
+             导入走白名单合并 + confirm 双重确认，未知键/API Key 一律拒绝 -->
+        <button type="button" class="btn" id="btn-export-settings" title="把全部设置（不含 API Key）导出为 JSON 文件，换机/重装后可导入恢复">导出设置</button>
+        <button type="button" class="btn" id="btn-import-settings" title="从 JSON 文件导入设置（覆盖当前设置；生词本与复习进度不受影响，API Key 不会被导入）">导入设置</button>
+        <button type="button" class="btn" id="btn-clear-para-cache" title="清空段落对照翻译的持久缓存（清空后重开文章会重新翻译；生词本与设置不受影响）">清空段译缓存</button>
+        <button type="button" class="btn danger" id="btn-clear-vocab">清空生词本</button>
+        <span class="msg" id="data-msg" aria-live="polite"></span>
+      </div>
+      <!-- R20：隐藏的文件选择器（accept 限 .json），由「导入设置」按钮触发 -->
+      <input type="file" id="import-settings-file" accept=".json,application/json" hidden />
+      <p class="tip">清空不可撤销，建议先导出 JSON 备份。生词本保存在本机 chrome.storage.local，不上传。</p>
+      <p class="tip">「导出设置 / 导入设置」只备份设置项（翻译源、字号、学习偏好、Anki 牌组等），不含 API Key；导入会覆盖当前设置（生词本与复习进度不受影响），文件里不认识的键一律忽略。</p>
+      <!-- R11 危险区：恢复默认设置（只重置设置键，生词本与复习进度不受影响；API Key 一并清除） -->
+      <div class="toolbar-row">
+        <button type="button" class="btn danger" id="btn-reset-settings">恢复默认设置</button>
+      </div>
+      <p class="tip">只把设置恢复为默认值（翻译源、字号、学习偏好、Anki 牌组等），生词本与复习进度不受影响；本机模型 API Key 也会一并清除。</p>
+    </section>
+
+    <!-- 1.9 Anki 本地推送：AnkiConnect（127.0.0.1:8765）直推；开关/牌组随「保存设置」保存，测试连接走 ANKI_TEST -->
+    <section class="card">
+      <h2 id="sec-anki">Anki 本地推送</h2>
+      <label class="check">
+        <input id="ankiEnabled" type="checkbox" />
+        <span>启用 AnkiConnect 推送（需本机已开 Anki 且装 AnkiConnect 插件）</span>
+      </label>
+      <label class="row">
+        <span>牌组名</span>
+        <input id="ankiDeck" type="text" placeholder="新闻取词生词本" />
+      </label>
+      <div class="toolbar-row" style="margin-top:8px">
+        <button type="button" class="btn" id="btn-test-anki">测试 Anki 连接</button>
+        <span class="msg" id="anki-test-msg" aria-live="polite"></span>
+      </div>
+      <p class="tip">推送入口在侧栏「导出 ▾ → 推送到 Anki（AnkiConnect）」，把生词本整表建成卡片（句子卡正面=中文译文，考回译）；重复词条由 Anki 自动跳过。牌组名留空用默认「新闻取词生词本」。上方的启用开关与牌组名需点页面底部「保存设置」后才生效——勾选后不保存直接去侧栏推送，会提示「尚未开启 Anki 推送」。</p>
+    </section>
+
+    <!-- R12 运行诊断：GET_DIAG 只读各词典层/缓存装载状态（-1=尚未加载 0=加载过但空 >0=条目数）。
+         位置约束：必须排在 Anki 之后（R9/R11 验收锁定「数据管理→Anki」相邻不动），高级组之前 -->
+    <section class="card">
+      <h2 id="sec-diag">运行诊断</h2>
+      <div class="toolbar-row">
+        <button type="button" class="btn" id="btn-refresh-diag">刷新诊断</button>
+        <span class="msg" id="diag-msg" aria-live="polite"></span>
+      </div>
+      <p class="tip" id="diag-online">网络状态：读取中…</p>
+      <table class="diag-table">
+        <thead><tr><th>词典层</th><th>条目数</th><th>状态</th></tr></thead>
+        <tbody id="diag-dict-body"></tbody>
+      </table>
+      <table class="diag-table">
+        <thead><tr><th>缓存</th><th>条目数</th><th>状态</th></tr></thead>
+        <tbody id="diag-cache-body"></tbody>
+      </table>
+      <p class="tip">⏳ 未载属正常：全量低频层、例句、搭配、词源等按需懒加载，点词后自动加载，不代表故障。-1 = 尚未加载；0 = 加载过但为空；其余为当前条目数。</p>
+    </section>
+
+    <!-- R11 高级组：词典纠错反馈 + 快捷键（锚点「高级」指向本卡） -->
+    <section class="card">
+      <h2 id="sec-advanced">词典纠错反馈</h2>
+      <p class="tip">气泡里点「报错」的词会记录在这里（上限 500 条）。核对后把修正写进 <code>dict-build/overrides-senses.tsv</code>，重跑 merge 即生效。<span id="err-queue-total"></span></p>
+      <div class="toolbar-row">
+        <button type="button" class="btn" id="btn-copy-errors">复制为 TSV</button>
+        <!-- R19：导出 CSV（带 BOM，Excel 直接打开中文不乱码）；与 TSV 复制并存——TSV 供 overrides 草稿，CSV 供人工核对存档 -->
+        <button type="button" class="btn" id="btn-export-csv" title="下载词典纠错队列 CSV（UTF-8 带 BOM）">导出 CSV</button>
+        <button type="button" class="btn" id="btn-clear-errors">清空队列</button>
+        <span class="msg" id="errors-msg" aria-live="polite"></span>
+      </div>
+      <ul class="keys" id="error-list" style="max-height:220px;overflow:auto" aria-live="polite"></ul>
+    </section>
+
+    <!-- R16 快捷键自定义（chrome.commands 运行时改绑，浏览器级持久化，不写 settings）。
+         落点说明：本卡即原「快捷键」静态卡原地升级，位于高级组（词典纠错反馈）之后的组尾——
+         R11 断言锁定导航条恰好 8 项、R12 锁定 数据→Anki→诊断→高级 相邻，故不加导航项、不插入中部。
+         chrome.commands 桩缺失（测试/旧环境）时显示「当前环境不支持快捷键修改」并回落默认键位展示 -->
+    <section class="card">
+      <h2 id="sec-keys">快捷键</h2>
+      <p class="tip" id="cmd-unsupported" hidden>当前环境不支持快捷键修改（chrome.commands 不可用）；下方为默认键位，可在 <code>chrome://extensions/shortcuts</code> 中查看与修改。</p>
+      <ul class="cmd-list" id="cmd-list"></ul>
+      <ul class="keys">
+        <li><kbd>Esc</kbd> 关闭气泡</li>
+      </ul>
+      <p class="tip">点「修改」后按下新组合键：需含 Alt/Ctrl/Shift 任一修饰键 + 字母/数字/F1-F12（Esc 取消）。改绑保存在浏览器里、随扩展同步；如未立即生效，可能需在 <code>chrome://extensions/shortcuts</code> 确认（冲突键位也在这里处理）。</p>
+    </section>
+
+    <!-- R33 站点管理（v1.33.0）：「我的站点」卡——右键菜单「在本站启用取词」写入 storage.sync rvUserSites 的
+         永久站点清单（动态注册、跨会话生效）。读取走 GET_USER_SITES，移除走 REMOVE_USER_SITE（SW 端
+         rvRemoveSite：注销动态注入脚本 + 撤 optional host 授权 + 清单移除）。
+         落点：高级组组尾（词典纠错反馈 → 快捷键 → 本卡），footer-actions 之前。
+         刻意不加导航锚点——R11 断言锁定导航条恰 8 项（取词/外观与朗读/学习偏好/本机模型/数据/Anki/诊断/高级）、
+         R12/R16/R17 锁定 数据→Anki→诊断→高级→快捷键 相邻；本卡属高级组延伸内容，由「高级」锚点就近可达，
+         不新增第 9 个导航项。 -->
+    <section class="card">
+      <h2 id="sec-mysites">我的站点</h2>
+      <p class="tip">这里列出你在「全网站开放」之外单独永久启用取词的网站（右键网页 → 「在本站启用取词」时动态注册，跨会话生效）。点「移除」即停用该站取词并从清单删除。</p>
+      <ul class="site-list" id="mysite-list"></ul>
+      <span class="msg" id="mysite-msg" aria-live="polite"></span>
+    </section>
+
+    <div class="footer-actions">
+      <button class="btn primary" id="btn-save">保存设置</button>
+      <span class="msg" id="msg" aria-live="polite"></span>
+    </div>
+  </div>
+  <script type="module" src="options.js"></script>
+</body>
+</html>

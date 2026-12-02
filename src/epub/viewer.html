@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <title>ePub 阅读器 · 新闻取词生词本</title>
+  <link rel="stylesheet" href="../content/content.css" />
+  <link rel="stylesheet" href="viewer.css" />
+</head>
+<body>
+  <header id="bar">
+    <button id="btn-open" class="tbtn" type="button">打开本地 ePub</button>
+    <input id="file-input" type="file" accept="application/epub+zip,.epub" hidden />
+    <div class="title" id="doc-title">ePub 阅读器</div>
+    <!-- 1.6：目录入口（解析不出目录时保持隐藏）+ 阅读进度 -->
+    <button id="toc-btn" class="tbtn" type="button" hidden>目录</button>
+    <span id="progress-info"></span>
+    <div class="spacer"></div>
+    <!-- 1.7：全文搜索（≥2 字符防抖 400ms，逐章取 zip 内 xhtml 文本搜；结果在右侧抽屉） -->
+    <span id="search-box">
+      <input id="search-input" type="text" placeholder="全书搜索" title="输入至少 2 个字符，自动搜索全书" aria-label="ePub 全文搜索" />
+    </span>
+    <span id="load-state"></span>
+    <button id="font-minus" class="tbtn" type="button" title="字号缩小（自动记忆）">A−</button>
+    <button id="font-plus" class="tbtn" type="button" title="字号放大（自动记忆）">A+</button>
+    <!-- R29：深浅色切换（默认跟随系统，手动选择存 localStorage rv:epub:theme；机制对齐 PDF 阅读器） -->
+    <button id="btn-theme" class="tbtn" type="button" title="切换深色/浅色">🌙</button>
+  </header>
+  <!-- 1.6：左侧目录抽屉（替代 1.5 的下拉框），backdrop 点击关闭。
+       R37：抽屉 role=dialog（配合 aria-label）；列表 role=listbox（条目 role=option、
+       当前章 aria-selected、键盘候选 aria-activedescendant 由 viewer.js 动态维护，
+       与 PDF 阅读器 R30 同构） -->
+  <aside id="toc-drawer" hidden role="dialog" aria-label="ePub 目录">
+    <div id="toc-head">
+      <span>目录</span>
+      <button id="toc-close" class="tbtn" type="button" title="关闭（Esc / t）">×</button>
+    </div>
+    <nav id="toc-list" role="listbox" aria-label="目录条目"></nav>
+    <!-- R21：抽屉右缘 6px 拖拽把手（pointer 拖拽调宽 + localStorage rv:epub:tocw 记忆） -->
+    <div id="toc-resizer" class="toc-resizer" title="拖拽调整目录宽度"></div>
+  </aside>
+  <div id="toc-backdrop" hidden></div>
+  <!-- 1.7：搜索结果抽屉（右侧滑入，复用目录抽屉的视觉风格；backdrop 点击关闭） -->
+  <aside id="search-drawer" hidden>
+    <div id="search-head">
+      <span>搜索结果 <b id="search-count"></b></span>
+      <button id="search-close" class="tbtn" type="button" title="关闭搜索（Esc）">×</button>
+    </div>
+    <div id="search-hint"></div>
+    <div id="search-list"></div>
+  </aside>
+  <div id="search-backdrop" hidden></div>
+  <main id="scroll">
+    <div id="reader" style="--epub-fs: 17px"></div>
+    <div id="drop-hint">
+      <b>把 .epub 文件拖到这里，或点左上角「打开本地 ePub」</b><br />
+      <span>支持无版权加密（无 DRM）的 epub；双击单词查释义、划选翻译、点 ★ 收藏，和新闻站完全一样<br />
+      字号与阅读位置自动记忆，重开自动回到上次位置<br />
+      快捷键：t 开合目录；目录内 ↑/↓/Home/End/Enter 键盘导航</span>
+    </div>
+    <div id="err-card" hidden></div>
+  </main>
+  <!-- 取词气泡/收藏/朗读：与新闻站共用同一份 content.js。
+       R29：module（viewer.js）与 defer 脚本同按文档顺序在解析完成后执行，故把 viewer.js
+       放在前面——它顶部的 matchMedia 桥接层必须先于 content.js 就位，气泡深色才能跟随
+       阅读器手动主题（body.theme-dark / theme-light；与 PDF viewer.html 同款装载顺序）。
+       content.js 原为解析期 classic 脚本，会在桥接层之前取走原生 matchMedia，故改 defer。 -->
+  <script type="module" src="viewer.js"></script>
+  <script src="vendor/jszip.min.js"></script>
+  <script defer src="../lib/local-dict.js"></script>
+  <script defer src="../content/content.js"></script>
+</body>
+</html>
