@@ -13,21 +13,38 @@
       <p class="sub">新闻取词生词本 · 本地优先，设置使用 chrome.storage.sync 同步</p>
     </header>
 
-    <!-- R11 锚点导航条：点击平滑滚动到对应分组卡片。
-         顺序与下方卡片物理顺序一致（R9 验收锁定「Anki 本地推送」必须紧跟「数据管理」，故 Anki 排在数据之后；
-         R12 诊断卡排在 Anki 之后、高级组之前，不动该相邻约束） -->
+    <div id="sec-onboard"></div>
+
+    <div class="opt-search-row">
+      <input type="search" id="options-search" class="opt-search" placeholder="搜索设置项（如 Anki、Deepgram、Edge TTS、WebDAV…）" aria-label="搜索设置项" />
+    </div>
+
+    <div class="opt-tabs" id="opt-tabs" role="tablist" aria-label="设置分类筛选">
+      <button type="button" class="opt-tab active" data-cat="all" aria-selected="true">全部</button>
+      <button type="button" class="opt-tab" data-cat="lookup" aria-selected="false">取词与外观</button>
+      <button type="button" class="opt-tab" data-cat="learning" aria-selected="false">学习与 Anki</button>
+      <button type="button" class="opt-tab" data-cat="ai" aria-selected="false">AI 与字幕</button>
+      <button type="button" class="opt-tab" data-cat="system" aria-selected="false">数据与高级</button>
+      <button type="button" class="opt-tab" id="btn-toggle-advanced" style="margin-left:auto">展开高级项 ▾</button>
+    </div>
+
     <nav class="sec-nav" id="sec-nav" aria-label="设置分组导航">
       <a href="#sec-capture">取词</a>
       <a href="#sec-appearance">外观与朗读</a>
+      <a href="#sec-scope">适用范围</a>
       <a href="#sec-learning">学习偏好</a>
       <a href="#sec-llm">本机模型</a>
+      <a href="#sec-livecap">实时字幕</a>
       <a href="#sec-data">数据</a>
+      <a href="#sec-sync">云同步</a>
       <a href="#sec-anki">Anki</a>
       <a href="#sec-diag">诊断</a>
-      <a href="#sec-advanced">高级</a>
+      <a href="#sec-advanced">纠错</a>
+      <a href="#sec-keys">快捷键</a>
+      <a href="#sec-mysites">我的站点</a>
     </nav>
 
-    <section class="card">
+    <section class="card" data-cat="lookup">
       <h2 id="sec-capture">取词</h2>
       <label class="row">
         <span>翻译源</span>
@@ -61,8 +78,16 @@
       </label>
     </section>
 
-    <section class="card">
+    <section class="card" data-cat="lookup">
       <h2 id="sec-appearance">外观与朗读</h2>
+      <label class="row">
+        <span>主题模式</span>
+        <select id="themeMode" aria-label="界面主题模式">
+          <option value="auto">跟随系统（推荐）</option>
+          <option value="light">浅色纸感</option>
+          <option value="dark">深色护眼</option>
+        </select>
+      </label>
       <label class="row">
         <span>气泡字号</span>
         <input id="fontSize" type="range" min="12" max="20" step="1" />
@@ -76,7 +101,22 @@
         </select>
       </label>
       <div class="row">
-        <span>朗读嗓音</span>
+        <span>朗读引擎</span>
+        <select id="ttsEngine" aria-label="朗读引擎">
+          <option value="edge">Edge 神经网络自然语音（免费 · 默认）</option>
+          <option value="system">系统原生 SpeechSynthesis（离线）</option>
+        </select>
+      </div>
+      <div class="row">
+        <span>Edge 音色</span>
+        <select id="edgeTtsVoice" aria-label="Edge 神经网络音色"></select>
+        <span style="display:inline-flex;gap:4px">
+          <button id="btn-test-voice-us" type="button" class="btn btn-sm" title="试听美音">美🔊</button>
+          <button id="btn-test-voice-uk" type="button" class="btn btn-sm" title="试听英音">英🔊</button>
+        </span>
+      </div>
+      <div class="row">
+        <span>系统嗓音</span>
         <select id="ttsVoice" aria-label="朗读嗓音"><option value="">自动（推荐）</option></select>
         <button id="btn-test-voice" type="button">试听</button>
       </div>
@@ -92,21 +132,29 @@
         </select>
       </div>
       <p class="sub" style="margin: -4px 0 8px;">仅列出系统已装英语嗓音；更多可到 系统设置 → 辅助功能 → 朗读内容 → 系统声音 下载（Ava/Zoe 增强版最自然），装好后刷新本页即可选用</p>
+      <label class="check">
+        <input id="autoPronounceLookup" type="checkbox" />
+        <span>查词气泡弹出时自动发音（单击/双击单词即刻朗读）</span>
+      </label>
     </section>
 
-    <section class="card">
+    <section class="card" data-cat="lookup">
       <h2 id="sec-scope">适用范围</h2>
       <label class="check">
         <input id="allSites" type="checkbox" />
         <span>全网站开放（所有网页双击/划词可查）</span>
       </label>
-      <p class="tip">默认只在内置新闻站生效。开启后所有网页都可取词（会请求「访问所有网站」权限，随时可回来关闭）；不想全开也可以在任意网站右键 → 新闻取词生词本 → 「在本站启用」单独开启。</p>
+      <p class="tip">✅ 已默认内置覆盖 <strong>X (Twitter)</strong>、<strong>YouTube</strong>、<strong>Twitch.tv</strong> 及近百家英文媒体，装完即用。访问其他英文网页时，点工具栏弹窗「在本站启用」即可一键授权；开启上方「全网站开放」则所有网页默认可用。</p>
+      <div class="toolbar-row" style="margin:6px 0 8px">
+        <button type="button" class="btn btn-sm" id="btn-grant-twitch">🎮 注入已打开的 Twitch 页面</button>
+        <span class="msg" id="twitch-perm-msg" aria-live="polite"></span>
+      </div>
       <p class="tip">PDF / ePub 阅读：点工具栏弹窗里的「PDF 阅读器」「ePub 阅读器」，或右键 PDF 链接 → 「在阅读器中打开此 PDF」。</p>
       <span class="msg" id="allSites-msg" aria-live="polite"></span>
     </section>
 
     <!-- 1.6 R4 学习偏好：三项随「保存设置」按钮走 saveSettings → SETTINGS_UPDATED → toContentSettings 广播链路 -->
-    <section class="card">
+    <section class="card" data-cat="learning">
       <h2 id="sec-learning">学习偏好</h2>
       <label class="check">
         <input id="pageHighlight" type="checkbox" />
@@ -203,10 +251,39 @@
         <input id="autoPauseShadowing" type="checkbox" />
         <span>视频逐句停顿跟读（句末自动暂停，便于跟读复述）</span>
       </label>
+      <div class="row">
+        <span>FSRS 目标保留率</span>
+        <select id="desiredRetention" aria-label="FSRS 目标记忆保留率">
+          <option value="0.85">85%（轻松，间隔更长）</option>
+          <option value="0.9">90%（标准推荐）</option>
+          <option value="0.93">93%（强化巩固）</option>
+          <option value="0.95">95%（高强度冲刺）</option>
+        </select>
+      </div>
+      <label class="check">
+        <input id="autoResumeVideo" type="checkbox" />
+        <span>视频查词气泡关闭后自动恢复播放</span>
+      </label>
+      <label class="check">
+        <input id="ytDualOverlay" type="checkbox" />
+        <span>YouTube 启用双语交互字幕覆盖层（支持点词/A-B 复读）</span>
+      </label>
+      <label class="check">
+        <input id="twitchEnabled" type="checkbox" />
+        <span>Twitch 直播/VOD 字幕与聊天室俚语识别增强</span>
+      </label>
+      <label class="check">
+        <input id="xAdapterEnabled" type="checkbox" />
+        <span>X / Twitter 非破坏性高亮与 Thread 精读模式</span>
+      </label>
+      <label class="check">
+        <input id="preReadBrief" type="checkbox" />
+        <span>侧栏伴读显示 CEFR 词汇密度与预习简报</span>
+      </label>
       <p class="tip">这些项点「保存设置」后生效，并同步到已打开的网页；「全网站开放」开关是唯一即时生效的例外。</p>
     </section>
 
-    <section class="card">
+    <section class="card" data-cat="ai">
       <h2 id="sec-llm">本机模型（词表未命中时）</h2>
       <p class="tip">
         默认不用模型：<strong>本地词表秒回</strong>，没有的词走 Google。<br/>下面的模型补查可选，不用 Ollama 可整段忽略。<br/>云端 API 走 https，无需 OLLAMA_ORIGINS；密钥仅存本机 local（如 DeepSeek 官方预设）。
@@ -214,6 +291,14 @@
       <label class="check">
         <input id="enableLLM" type="checkbox" />
         <span>（可选）启用本机模型补查</span>
+      </label>
+      <label class="check">
+        <input id="preferLlmForContext" type="checkbox" />
+        <span>启用模型时，语境释义与整句翻译优先用大模型（更贴合语境）</span>
+      </label>
+      <label class="check">
+        <input id="fastSentenceFirst" type="checkbox" />
+        <span>整句翻译先并发直译秒出，后台再 AI 精修（推荐）</span>
       </label>
       <div class="preset-row">
         <button type="button" class="btn" data-preset="ollama">Ollama</button>
@@ -245,8 +330,60 @@
       </div>
     </section>
 
+    <section class="card" data-cat="ai">
+      <h2 id="sec-livecap">实时取词字幕（标签页音频黑框）</h2>
+      <p class="tip">
+        抓取任意标签页（Twitch、YouTube、播客等）音频并绘制类 Chrome 黑色字幕框：支持悬停暂停、鼠标左键点词查词/收藏、Ctrl/⌘+划词、按句双语翻译。
+      </p>
+      <div class="row">
+        <div>
+          <label for="liveCapBackend">识别引擎</label>
+          <select id="liveCapBackend">
+            <option value="whisper">Whisper HTTP（本机 whisper-server / OpenAI 兼容）</option>
+            <option value="deepgram">Deepgram 流式 WebSocket（约 0.3s 实时流式，需 Key）</option>
+          </select>
+        </div>
+        <div>
+          <label for="liveCapWhisperModel">Whisper 模型名（云端 / OpenAI 接口用）</label>
+          <input type="text" id="liveCapWhisperModel" placeholder="whisper-1">
+        </div>
+      </div>
+      <div class="row" style="margin-top:10px">
+        <div>
+          <label for="deepgramModel">Deepgram 流式模型</label>
+          <select id="deepgramModel" aria-label="Deepgram 流式模型">
+            <option value="nova-3">nova-3（最新高准确度，默认）</option>
+            <option value="nova-2-general">nova-2-general（兼容预设）</option>
+          </select>
+        </div>
+      </div>
+      <div class="row" style="margin-top:10px">
+        <div>
+          <label for="liveCapWhisperUrl">Whisper HTTP 接口地址</label>
+          <input type="text" id="liveCapWhisperUrl" placeholder="http://127.0.0.1:18080/inference">
+        </div>
+        <div>
+          <label for="liveCapApiKey">引擎 API Key（Deepgram / OpenAI Whisper；仅存本机）</label>
+          <input type="password" id="liveCapApiKey" placeholder="本机 whisper-server 可留空" autocomplete="off">
+        </div>
+      </div>
+      <label class="inline" style="margin-top:10px">
+        <input type="checkbox" id="liveCapBilingual">
+        默认在黑色字幕框中逐句显示中文对照（也可在字幕框右上角点击「译」随时切换）
+      </label>
+      <label class="row" style="margin-top:8px">
+        <span>专词 / 术语热词</span>
+        <input type="text" id="liveCapKeyterms" placeholder="逗号分隔，如: KEKW, macro, Fed, Nvidia, Elden Ring" />
+      </label>
+      <div class="toolbar-row" style="margin-top:10px">
+        <button type="button" class="btn" id="btn-test-livecap">测试字幕引擎连接</button>
+        <span class="msg" id="livecap-test-msg" aria-live="polite"></span>
+      </div>
+      <p class="tip">本机零费用低延迟模式：运行项目根目录 <code>./start-whisper-server.sh</code> 启动 M4 Metal 本地 Whisper 服务（<code>127.0.0.1:18080/inference</code>）。</p>
+    </section>
+
     <!-- 1.7 数据管理：chrome.storage.local 占用 / JSON 备份导出 / 清空生词本（危险操作双重确认） -->
-    <section class="card">
+    <section class="card" data-cat="system">
       <h2 id="sec-data">数据管理</h2>
       <p class="tip" id="storage-usage">本地存储占用：统计中…</p>
       <div class="storage-meter" id="storage-meter" hidden>
@@ -276,8 +413,57 @@
       <p class="tip">只把设置恢复为默认值（翻译源、字号、学习偏好、Anki 牌组等），生词本与复习进度不受影响；本机模型 API Key 也会一并清除。</p>
     </section>
 
+    <section class="card" data-cat="system">
+      <h2 id="sec-sync">加密云同步（BYOK）</h2>
+      <p class="tip">使用 AES-GCM-256 + PBKDF2-SHA256 端到端加密同步生词本；所有 Token / 密码 / 口令仅存本机 <code>secrets</code>，绝不上传或随配置导出。</p>
+      <label class="row">
+        <span>同步方式</span>
+        <select id="syncType" aria-label="云同步后端类型">
+          <option value="">关闭（默认）</option>
+          <option value="webdav">WebDAV（坚果云 / Nextcloud 等）</option>
+          <option value="gist">GitHub Gist（私有 Gist）</option>
+          <option value="notion">Notion 数据库/页面</option>
+          <option value="readwise">Readwise Reader</option>
+        </select>
+      </label>
+      <label class="row">
+        <span>WebDAV URL</span>
+        <input id="syncUrl" type="text" placeholder="https://dav.jianguoyun.com/dav/english-vocab.json" />
+      </label>
+      <label class="row">
+        <span>WebDAV 用户名</span>
+        <input id="syncUsername" type="text" placeholder="仅 WebDAV 需要" />
+      </label>
+      <label class="row">
+        <span>WebDAV 密码</span>
+        <input id="syncPassword" type="password" placeholder="仅存本机" autocomplete="off" />
+      </label>
+      <label class="row">
+        <span>Gist ID / Notion Page ID</span>
+        <input id="syncTargetId" type="text" placeholder="Gist ID（留空首次推送自动新建）或 Notion Page ID" />
+      </label>
+      <label class="row">
+        <span>Readwise 标签</span>
+        <input id="syncTag" type="text" placeholder="english-vocab" />
+      </label>
+      <label class="row">
+        <span>API Token</span>
+        <input id="syncToken" type="password" placeholder="GitHub / Notion / Readwise Token（仅存本机）" autocomplete="off" />
+      </label>
+      <label class="row">
+        <span>端到端加密口令</span>
+        <input id="syncPassphrase" type="password" placeholder="用于本地 AES-GCM-256 加密（仅存本机）" autocomplete="off" />
+      </label>
+      <div class="toolbar-row" style="margin-top:8px">
+        <button type="button" class="btn" id="btn-sync-test">测试连接</button>
+        <button type="button" class="btn" id="btn-sync-push">立即上传</button>
+        <button type="button" class="btn" id="btn-sync-pull">拉取合并</button>
+        <span class="msg" id="sync-msg" aria-live="polite"></span>
+      </div>
+    </section>
+
     <!-- 1.9 Anki 本地推送：AnkiConnect（127.0.0.1:8765）直推；开关/牌组随「保存设置」保存，测试连接走 ANKI_TEST -->
-    <section class="card">
+    <section class="card" data-cat="learning">
       <h2 id="sec-anki">Anki 本地推送</h2>
       <label class="check">
         <input id="ankiEnabled" type="checkbox" />
@@ -286,6 +472,17 @@
       <label class="row">
         <span>牌组名</span>
         <input id="ankiDeck" type="text" placeholder="新闻取词生词本" />
+      </label>
+      <label class="row">
+        <span>笔记模板（Model）</span>
+        <input id="ankiModelName" type="text" placeholder="Basic" />
+      </label>
+      <label class="row">
+        <span>字段映射（正面 / 背面）</span>
+        <span style="display:flex;gap:8px;width:100%">
+          <input id="ankiFieldFront" type="text" placeholder="Front" aria-label="Anki 正面字段名" />
+          <input id="ankiFieldBack" type="text" placeholder="Back" aria-label="Anki 背面字段名" />
+        </span>
       </label>
       <div class="toolbar-row" style="margin-top:8px">
         <button type="button" class="btn" id="btn-test-anki">测试 Anki 连接</button>
@@ -296,7 +493,7 @@
 
     <!-- R12 运行诊断：GET_DIAG 只读各词典层/缓存装载状态（-1=尚未加载 0=加载过但空 >0=条目数）。
          位置约束：必须排在 Anki 之后（R9/R11 验收锁定「数据管理→Anki」相邻不动），高级组之前 -->
-    <section class="card">
+    <section class="card" data-cat="system">
       <h2 id="sec-diag">运行诊断</h2>
       <div class="toolbar-row">
         <button type="button" class="btn" id="btn-refresh-diag">刷新诊断</button>
@@ -315,7 +512,7 @@
     </section>
 
     <!-- R11 高级组：词典纠错反馈 + 快捷键（锚点「高级」指向本卡） -->
-    <section class="card">
+    <section class="card" data-cat="system">
       <h2 id="sec-advanced">词典纠错反馈</h2>
       <p class="tip">气泡里点「报错」的词会记录在这里（上限 500 条）。核对后把修正写进 <code>dict-build/overrides-senses.tsv</code>，重跑 merge 即生效。<span id="err-queue-total"></span></p>
       <div class="toolbar-row">
@@ -332,14 +529,14 @@
          落点说明：本卡即原「快捷键」静态卡原地升级，位于高级组（词典纠错反馈）之后的组尾——
          R11 断言锁定导航条恰好 8 项、R12 锁定 数据→Anki→诊断→高级 相邻，故不加导航项、不插入中部。
          chrome.commands 桩缺失（测试/旧环境）时显示「当前环境不支持快捷键修改」并回落默认键位展示 -->
-    <section class="card">
+    <section class="card" data-cat="system">
       <h2 id="sec-keys">快捷键</h2>
-      <p class="tip" id="cmd-unsupported" hidden>当前环境不支持快捷键修改（chrome.commands 不可用）；下方为默认键位，可在 <code>chrome://extensions/shortcuts</code> 中查看与修改。</p>
+      <p class="tip" id="cmd-unsupported" hidden>Chrome 快捷键请在扩展快捷键页自定义：<button type="button" class="btn btn-sm" id="btn-open-shortcuts" style="margin-left:6px">打开快捷键页</button><button type="button" class="btn btn-sm" id="btn-copy-shortcuts-url" style="margin-left:6px">复制地址</button><span class="msg" id="cmd-copy-msg" aria-live="polite" style="margin-left:6px"></span></p>
       <ul class="cmd-list" id="cmd-list"></ul>
       <ul class="keys">
-        <li><kbd>Esc</kbd> 关闭气泡</li>
+        <li><kbd>Esc</kbd> 关闭气泡 · 气泡内按 <kbd>S</kbd> 收藏 / <kbd>A</kbd> 朗读</li>
       </ul>
-      <p class="tip">点「修改」后按下新组合键：需含 Alt/Ctrl/Shift 任一修饰键 + 字母/数字/F1-F12（Esc 取消）。改绑保存在浏览器里、随扩展同步；如未立即生效，可能需在 <code>chrome://extensions/shortcuts</code> 确认（冲突键位也在这里处理）。</p>
+      <p class="tip" id="cmd-edit-tip">若支持页内改绑，点「修改」后按下新组合键：需含 Alt/Ctrl/Shift 任一修饰键 + 字母/数字/F1-F12（Esc 取消）。也可直接在 <code>chrome://extensions/shortcuts</code> 统一查看与修改。</p>
     </section>
 
     <!-- R33 站点管理（v1.33.0）：「我的站点」卡——右键菜单「在本站启用取词」写入 storage.sync rvUserSites 的
@@ -349,7 +546,7 @@
          刻意不加导航锚点——R11 断言锁定导航条恰 8 项（取词/外观与朗读/学习偏好/本机模型/数据/Anki/诊断/高级）、
          R12/R16/R17 锁定 数据→Anki→诊断→高级→快捷键 相邻；本卡属高级组延伸内容，由「高级」锚点就近可达，
          不新增第 9 个导航项。 -->
-    <section class="card">
+    <section class="card" data-cat="lookup">
       <h2 id="sec-mysites">我的站点</h2>
       <p class="tip">这里列出你在「全网站开放」之外单独永久启用取词的网站（右键网页 → 「在本站启用取词」时动态注册，跨会话生效）。点「移除」即停用该站取词并从清单删除。</p>
       <ul class="site-list" id="mysite-list"></ul>

@@ -15,54 +15,18 @@
 //      解析成页码后 jumpToPage 跳转（走 R12 渲染队列与 1.6 pendingJump 校正原链路），
 //      开合状态存 localStorage（rv:pdf:toc），当前页对应条目高亮。见「R18」注释块。
 import * as pdfjsLib from './vendor/pdf.min.mjs';
+import {
+  initViewerTheme,
+  initTocResizer,
+  createTocController,
+  createSearchController,
+  installKeyboardRouter,
+} from '../lib/viewer-common.js';
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = chrome.runtime.getURL('src/pdf/vendor/pdf.worker.min.mjs');
 
-// —— R9：把取词气泡的深色跟随桥接到阅读器主题 ——
-// 取词气泡由本页加载的 ../content/content.js 负责（与新闻站同一份代码、同一套视觉），
-// 它按 window.matchMedia('(prefers-color-scheme: dark)') 给气泡挂 .rv-dark，只认系统主题。
-// 阅读器另有手动深色开关（body.theme-dark / theme-light，右上角 🌙）。这里把该查询包一层：
-// 命中的 mq 以「阅读器主题优先、未手动选择时回落系统」，主题变化（手动切换或系统切换）
-// 时对外发 change——content.js 取到的就是这层 mq，气泡深色随阅读器开关实时同步。
-// viewer.html 里本模块先于 content.js 装载（module 与 defer 同按文档顺序在解析后执行），
-// 保证 content.js 首次取 mq 时拿到的已是桥接层。
-const RV_THEME_Q = '(prefers-color-scheme: dark)';
-window.__rvViewerTheme = (function () {
-  const nativeM = typeof window.matchMedia === 'function' ? window.matchMedia.bind(window) : null;
-  let nativeMq = null;
-  try { nativeMq = nativeM ? nativeM(RV_THEME_Q) : null; } catch (_) { nativeMq = null; }
-  const listeners = [];
-  function compute() {
-    try {
-      const b = document.body;
-      if (b && b.classList.contains('theme-dark')) return true;
-      if (b && b.classList.contains('theme-light')) return false;
-    } catch (_) {}
-    return !!(nativeMq && nativeMq.matches); // 未手动选择：跟随系统
-  }
-  const mq = {
-    media: RV_THEME_Q,
-    matches: compute(),
-    onchange: null,
-    addEventListener: function (type, fn) { if (type === 'change' && typeof fn === 'function') listeners.push(fn); },
-    removeEventListener: function (type, fn) { const i = listeners.indexOf(fn); if (i >= 0) listeners.splice(i, 1); },
-    addListener: function (fn) { listeners.push(fn); },
-    removeListener: function (fn) { const i = listeners.indexOf(fn); if (i >= 0) listeners.splice(i, 1); },
-    dispatchEvent: function () { return false; },
-  };
-  function refresh() {
-    const m = compute();
-    if (m === mq.matches) return;
-    mq.matches = m;
-    const ev = { matches: m, media: RV_THEME_Q };
-    for (let i = 0; i < listeners.length; i++) { try { listeners[i](ev); } catch (_) {} }
-    try { if (typeof mq.onchange === 'function') mq.onchange(ev); } catch (_) {}
-  }
-  // 系统主题变化也要透传进来（手动没选过颜色时两边都跟随系统）
-  try { if (nativeMq && nativeMq.addEventListener) nativeMq.addEventListener('change', refresh); } catch (_) {}
-  window.matchMedia = function (q) { return String(q) === RV_THEME_Q ? mq : (nativeM ? nativeM(q) : mq); };
-  return { refresh: refresh, matches: function () { return mq.matches; } };
-})();
+// —— R9：把取词气泡的深色跟随桥接到阅读器主题（共享 ../lib/viewer-common.js）——
+window.__rvViewerTheme = initViewerTheme();
 
 const $ = (id) => document.getElementById(id);
 const pagesEl = $('pages');
@@ -143,6 +107,328 @@ function sanitizeTextLayer(layer) {
   } catch (_) { /* 文本层保真失败不影响渲染本身 */ }
 }
 
+/** Persistent per-page paragraph store (survives LRU unloadPage eviction) */
+const paraStore = new Map(); // pageNum -> { paras: string[], itemRanges: Array<{ lines: Array<{ x0, y0, x1, y1, h }> }>, trans: Map<number, string> }
+let paraDrawerOpen = false;
+let paraHoverPage = 0;
+
+function clearPdfHoverHighlight(pageNum) {
+  try {
+    if (pageNum) {
+      const h = state.pageEls[pageNum - 1];
+      const hl = h && h.querySelector('.rv-pdf-hover-layer');
+      if (hl) hl.remove();
+      return;
+    }
+    document.querySelectorAll('.pdf-page .rv-pdf-hover-layer').forEach(function (el) { el.remove(); });
+  } catch (_) {}
+}
+
+function paintPdfHoverHighlight(pageNum, paraIdx) {
+  clearPdfHoverHighlight();
+  paraHoverPage = pageNum;
+  const entry = paraStore.get(pageNum);
+  const holder = state.pageEls[pageNum - 1];
+  const vp = renderViewports.get(pageNum);
+  if (!entry || !holder || !vp) return;
+  const rangeInfo = entry.itemRanges[paraIdx];
+  if (!rangeInfo || !rangeInfo.lines || !rangeInfo.lines.length) return;
+
+  const holderRect = holder.getBoundingClientRect();
+  const spans = Array.from(holder.querySelectorAll('.textLayer > span'));
+  const rects = [];
+
+  for (let i = 0; i < rangeInfo.lines.length; i++) {
+    const ln = rangeInfo.lines[i];
+    const vRect = vp.convertToViewportRectangle([
+      ln.x0, ln.y0 - ln.h * 0.25, ln.x1, ln.y0 + ln.h * 0.95,
+    ]);
+    const vx0 = Math.min(vRect[0], vRect[2]);
+    const vy0 = Math.min(vRect[1], vRect[3]);
+    const vx1 = Math.max(vRect[0], vRect[2]);
+    const vy1 = Math.max(vRect[1], vRect[3]);
+
+    let minL = Infinity;
+    let minT = Infinity;
+    let maxR = -Infinity;
+    let maxB = -Infinity;
+
+    if (spans.length && holderRect.width > 0) {
+      for (let s = 0; s < spans.length; s++) {
+        const sp = spans[s];
+        if (!sp.textContent || !sp.textContent.trim()) continue;
+        const sr = sp.getBoundingClientRect();
+        if (sr.width <= 0 || sr.height <= 0) continue;
+        const sl = sr.left - holderRect.left;
+        const st = sr.top - holderRect.top;
+        const srR = sl + sr.width;
+        const sb = st + sr.height;
+        const cx = (sl + srR) / 2;
+        const cy = (st + sb) / 2;
+        if (cx >= vx0 - 6 && cx <= vx1 + 6 && cy >= vy0 - 4 && cy <= vy1 + 4) {
+          if (sl < minL) minL = sl;
+          if (st < minT) minT = st;
+          if (srR > maxR) maxR = srR;
+          if (sb > maxB) maxB = sb;
+        }
+      }
+    }
+
+    if (isFinite(minL) && maxR > minL && maxB > minT) {
+      rects.push({ left: minL, top: minT, width: maxR - minL, height: maxB - minT });
+    } else if (vx1 > vx0 && vy1 > vy0) {
+      rects.push({ left: vx0, top: vy0, width: vx1 - vx0, height: vy1 - vy0 });
+    }
+  }
+
+  if (!rects.length) return;
+  const layer = document.createElement('div');
+  layer.className = 'rv-pdf-hover-layer';
+  for (let i = 0; i < rects.length; i++) {
+    const d = document.createElement('div');
+    d.className = 'rv-pdf-hover-rect';
+    d.style.left = Math.round(rects[i].left) + 'px';
+    d.style.top = Math.round(rects[i].top) + 'px';
+    d.style.width = Math.max(2, Math.round(rects[i].width)) + 'px';
+    d.style.height = Math.max(4, Math.round(rects[i].height)) + 'px';
+    layer.appendChild(d);
+  }
+  holder.appendChild(layer);
+}
+
+/** Group PDF textContent items by line y-gap & indentation into logical paragraphs + coordinate ranges */
+function extractPdfParagraphData(textContent) {
+  try {
+    const items = (textContent && Array.isArray(textContent.items)) ? textContent.items : [];
+    if (!items.length) return { paras: [], itemRanges: [] };
+    const tokens = [];
+    for (let i = 0; i < items.length; i++) {
+      const it = items[i];
+      if (!it || !it.str) continue;
+      const str = String(it.str).replace(/\s+/g, ' ');
+      if (!str.trim()) continue;
+      const tr = it.transform || [1, 0, 0, 1, 0, 0];
+      const h = Math.hypot(tr[2] || 0, tr[3] || 0) || Number(it.height) || 11;
+      tokens.push({
+        str: str,
+        x: Number(tr[4]) || 0,
+        y: Number(tr[5]) || 0,
+        w: Number(it.width) || 0,
+        h: Math.max(6, Math.min(48, h)),
+        hasEOL: !!it.hasEOL,
+      });
+    }
+    if (!tokens.length) return { paras: [], itemRanges: [] };
+    tokens.sort(function (a, b) {
+      if (Math.abs(a.y - b.y) > Math.min(a.h, b.h) * 0.45) return b.y - a.y;
+      return a.x - b.x;
+    });
+    const lines = [];
+    for (let i = 0; i < tokens.length; i++) {
+      const tk = tokens[i];
+      const prev = lines.length ? lines[lines.length - 1] : null;
+      if (prev && Math.abs(tk.y - prev.y) <= Math.max(prev.h, tk.h) * 0.48) {
+        const gap = tk.x - prev.right;
+        const needSpace = gap > prev.h * 0.16 && !/\s$/.test(prev.text) && !/^\s/.test(tk.str);
+        prev.text += (needSpace ? ' ' : '') + tk.str;
+        prev.right = Math.max(prev.right, tk.x + tk.w);
+        prev.h = Math.max(prev.h, tk.h);
+      } else {
+        lines.push({
+          x: tk.x,
+          y: tk.y,
+          right: tk.x + tk.w,
+          h: tk.h,
+          text: tk.str.trimStart(),
+        });
+      }
+    }
+    const paras = [];
+    const itemRanges = [];
+    let buf = '';
+    let curLines = [];
+    let prevLine = null;
+    const baseLeft = lines.reduce(function (m, l) { return Math.min(m, l.x); }, Infinity);
+    const maxRight = lines.reduce(function (m, l) { return Math.max(m, l.right); }, 0);
+    const colWidth = Math.max(120, maxRight - (isFinite(baseLeft) ? baseLeft : 0));
+    const flush = function () {
+      const clean = buf.replace(/\s+/g, ' ').trim();
+      if (clean.length >= 25) {
+        paras.push(clean);
+        itemRanges.push({ lines: curLines.slice() });
+      }
+      buf = '';
+      curLines = [];
+    };
+    for (let i = 0; i < lines.length; i++) {
+      const ln = lines[i];
+      const lText = ln.text.trim();
+      if (!lText) continue;
+      if (prevLine) {
+        const dy = prevLine.y - ln.y;
+        const lineH = Math.max(prevLine.h, ln.h);
+        const bigGap = dy > lineH * 1.45 || dy < -lineH * 2;
+        const indented = (ln.x - baseLeft) > lineH * 1.1 && /[.!?]["')\]]?$/.test(prevLine.text.trim());
+        const shortEnd = /[.!?]["')\]]?$/.test(prevLine.text.trim()) &&
+          (prevLine.right - prevLine.x) < colWidth * 0.72 && dy > lineH * 0.85;
+        if (bigGap || indented || shortEnd) flush();
+      }
+      if (!buf) {
+        buf = lText;
+      } else if (/-\s*$/.test(buf) && /^[a-z]/.test(lText)) {
+        buf = buf.replace(/-\s*$/, '') + lText;
+      } else {
+        buf += ' ' + lText;
+      }
+      curLines.push({ x0: ln.x, y0: ln.y, x1: ln.right, y1: ln.y, h: ln.h });
+      prevLine = ln;
+    }
+    flush();
+    return { paras: paras, itemRanges: itemRanges };
+  } catch (_) {
+    return { paras: [], itemRanges: [] };
+  }
+}
+
+function groupPdfParagraphs(textContent) {
+  return extractPdfParagraphData(textContent).paras;
+}
+
+function renderParaPageBox(pageNum, entry) {
+  const drawerBody = $('para-drawer-body');
+  if (!drawerBody || !entry || !entry.paras.length) return;
+  const old = drawerBody.querySelector('.rv-pdf-paras[data-pdf-page="' + pageNum + '"]');
+  if (old) old.remove();
+
+  const box = document.createElement('div');
+  box.className = 'rv-pdf-paras';
+  box.setAttribute('data-pdf-page', String(pageNum));
+  const hdr = document.createElement('div');
+  hdr.className = 'rv-pdf-paras-hd';
+  hdr.textContent = '第 ' + pageNum + ' 页 · 段落对照（' + entry.paras.length + ' 段）';
+  box.appendChild(hdr);
+  for (let i = 0; i < entry.paras.length; i++) {
+    const p = document.createElement('p');
+    p.className = 'rv-pdf-para';
+    p.setAttribute('data-pdf-page', String(pageNum));
+    p.setAttribute('data-para-idx', String(i));
+    p.textContent = entry.paras[i];
+    box.appendChild(p);
+    const savedZh = entry.trans && entry.trans.get(i);
+    if (savedZh) {
+      const zhDiv = document.createElement('div');
+      zhDiv.className = 'rv-para-zh' + (isDarkNow() ? ' rv-dark' : '');
+      zhDiv.setAttribute('data-rv-para-zh', '1');
+      zhDiv.textContent = savedZh;
+      p.insertAdjacentElement('afterend', zhDiv);
+    }
+  }
+  const existing = Array.from(drawerBody.querySelectorAll('.rv-pdf-paras'));
+  const beforeEl = existing.find(function (el) { return Number(el.getAttribute('data-pdf-page')) > pageNum; });
+  if (beforeEl) drawerBody.insertBefore(box, beforeEl);
+  else drawerBody.appendChild(box);
+}
+
+function setParaDrawerOpen(open) {
+  paraDrawerOpen = !!open;
+  const drawer = $('para-drawer');
+  const btn = $('btn-bilingual');
+  if (drawer) {
+    drawer.hidden = !paraDrawerOpen;
+    drawer.classList.toggle('open', paraDrawerOpen);
+  }
+  if (btn) btn.classList.toggle('active', paraDrawerOpen);
+  document.body.classList.toggle('para-drawer-open', paraDrawerOpen);
+  if (paraDrawerOpen) {
+    const activeBox = $('para-drawer-body')?.querySelector('.rv-pdf-paras[data-pdf-page="' + state.currentPage + '"]');
+    if (activeBox) {
+      try { activeBox.scrollIntoView({ block: 'start' }); } catch (_) {}
+    }
+    try { window.dispatchEvent(new CustomEvent('rv-pdf-paras-mounted')); } catch (_) {}
+  } else {
+    clearPdfHoverHighlight();
+  }
+}
+
+(function wireParaDrawerEvents() {
+  const btn = $('btn-bilingual');
+  const closeBtn = $('para-drawer-close');
+  const body = $('para-drawer-body');
+  if (btn) btn.addEventListener('click', function () { setParaDrawerOpen(!paraDrawerOpen); });
+  if (closeBtn) closeBtn.addEventListener('click', function () { setParaDrawerOpen(false); });
+  if (body) {
+    body.addEventListener('mouseover', function (e) {
+      const pEl = e.target && e.target.closest ? e.target.closest('.rv-pdf-para') : null;
+      if (!pEl) return;
+      const pNum = Number(pEl.getAttribute('data-pdf-page'));
+      const pIdx = Number(pEl.getAttribute('data-para-idx'));
+      if (!pNum || !isFinite(pIdx)) return;
+      body.querySelectorAll('.rv-pdf-para.rv-pdf-para-active').forEach(function (n) {
+        if (n !== pEl) n.classList.remove('rv-pdf-para-active');
+      });
+      pEl.classList.add('rv-pdf-para-active');
+      paintPdfHoverHighlight(pNum, pIdx);
+    });
+    body.addEventListener('mouseout', function (e) {
+      const pEl = e.target && e.target.closest ? e.target.closest('.rv-pdf-para') : null;
+      if (!pEl) return;
+      if (e.relatedTarget && pEl.contains(e.relatedTarget)) return;
+      pEl.classList.remove('rv-pdf-para-active');
+      clearPdfHoverHighlight();
+    });
+    body.addEventListener('click', function (e) {
+      const pEl = e.target && e.target.closest ? e.target.closest('.rv-pdf-para') : null;
+      if (!pEl) return;
+      const pNum = Number(pEl.getAttribute('data-pdf-page'));
+      if (pNum && pNum !== state.currentPage) jumpToPage(pNum);
+    });
+    try {
+      const mo = new MutationObserver(function () {
+        const paras = body.querySelectorAll('.rv-pdf-para');
+        for (let i = 0; i < paras.length; i++) {
+          const pEl = paras[i];
+          const next = pEl.nextElementSibling;
+          if (!next || !next.classList.contains('rv-para-zh')) continue;
+          const txt = (next.textContent || '').trim();
+          if (!txt || /^翻译/.test(txt)) continue;
+          const pNum = Number(pEl.getAttribute('data-pdf-page'));
+          const pIdx = Number(pEl.getAttribute('data-para-idx'));
+          const entry = paraStore.get(pNum);
+          if (entry && entry.trans) entry.trans.set(pIdx, txt);
+        }
+      });
+      mo.observe(body, { childList: true, subtree: true, characterData: true });
+    } catch (_) {}
+  }
+  try {
+    const bodyClassMo = new MutationObserver(function () {
+      if (document.body.classList.contains('rv-para-active') && paraStore.size && !paraDrawerOpen) {
+        setParaDrawerOpen(true);
+      }
+    });
+    bodyClassMo.observe(document.body, { attributes: true, attributeFilter: ['class'] });
+  } catch (_) {}
+})();
+
+function mountPdfParagraphs(holder, pageNum, textContent) {
+  try {
+    const parsed = extractPdfParagraphData(textContent);
+    if (!parsed.paras.length || !holder || !holder.parentNode) return;
+    const prev = paraStore.get(pageNum);
+    const trans = (prev && prev.trans instanceof Map) ? prev.trans : new Map();
+    const entry = {
+      paras: parsed.paras,
+      itemRanges: parsed.itemRanges,
+      trans: trans,
+    };
+    paraStore.set(pageNum, entry);
+    renderParaPageBox(pageNum, entry);
+    const btn = $('btn-bilingual');
+    if (btn) btn.hidden = false;
+    try { window.dispatchEvent(new CustomEvent('rv-pdf-paras-mounted')); } catch (_) {}
+  } catch (_) {}
+}
+
 function resetDocument() {
   docGen++; // R13：换书即换代，旧文档所有在途渲染作废
   cancelActiveRenders(); // R13：统一取消在途渲染任务（位图不再白画）
@@ -159,6 +445,13 @@ function resetDocument() {
   pendingJump = 0; // 1.6
   resetSearchForNewDoc(); // 1.7：换书清空搜索状态/页文本缓存/高亮层
   resetTocForNewDoc(); // R18：换书清空旧书大纲/抽屉/条目（只动目录自身 DOM 与状态，不碰渲染代次）
+  paraStore.clear();
+  clearPdfHoverHighlight();
+  const drawerBody = $('para-drawer-body');
+  if (drawerBody) drawerBody.innerHTML = '';
+  const biBtn = $('btn-bilingual');
+  if (biBtn) biBtn.hidden = true;
+  setParaDrawerOpen(false);
   pagesEl.innerHTML = '';
   closeBubbleViaScroll(); // R9：换书关闭取词气泡（与网页端滚动关闭同链路）
 }
@@ -468,6 +761,7 @@ async function renderPage(i) {
     await renderGate('layer', i);
     if (gen !== docGen) return; // R13：作废——旧代次的完成回调不许在新代次落账
     sanitizeTextLayer(layer); // R41：跨行划选保真（摘行间 br + span 补尾空格，见函数注释）
+    mountPdfParagraphs(holder, i, textContent); // 段落分组容器：供段译（Alt+T）/精读/导出消费
 
     state.rendered.add(i);
     state.renderCount++; // R12：累计渲染次数（测试观察跳过/串行行为）
@@ -503,6 +797,7 @@ function rebuildAll() {
   state.renderOrder.length = 0; // R12：LRU 顺序表同步清空
   state.renderByPage.clear(); // R13：每页渲染计数随代次清零
   renderViewports.clear(); // 1.7：缩放变了，旧 viewport 全部作废（各页重渲染时按新 scale 重画高亮）
+  clearPdfHoverHighlight();
   state.pageEls.forEach(function (h) { h.innerHTML = ''; h.style.height = '400px'; });
   // 1.6：缩放/适宽/窗口变化会反复触发重建，先断开旧观察器，避免观察器叠加重复渲染
   if (state.observer) { state.observer.disconnect(); state.observer = null; }
@@ -575,6 +870,7 @@ function unloadPage(p) {
   const canvas = holder.querySelector('canvas');
   if (canvas) { canvas.width = 0; canvas.height = 0; }
   holder.innerHTML = '';
+  if (paraHoverPage === p) clearPdfHoverHighlight(p);
   state.rendered.delete(p);
   renderViewports.delete(p); // 该页高亮 viewport 已失效，重渲染完成回调会按新 scale 重画
   const i = state.renderOrder.indexOf(p);
@@ -726,54 +1022,72 @@ document.addEventListener('drop', function (e) {
   if (f) openLocalFile(f);
 });
 
-// —— 1.6 键盘：翻页 / 缩放 / 适宽（输入框聚焦时不劫持，带修饰键的组合也不劫持）——
-document.addEventListener('keydown', function (e) {
-  const t = e.target;
-  if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)) return;
-  if (e.ctrlKey || e.metaKey || e.altKey) return;
-  // R30：目录抽屉可见时，↑/↓/Home/End/Enter 优先交给目录键盘候选导航（返回 true=已消费，
-  // preventDefault 后返回；false 直落下方主 switch 既有键位）。选择挂在主监听里而不是另挂
-  // 独立 keydown：① 输入框聚焦/修饰键守卫与主 switch 共用同一口径（搜索框/页码框聚焦时
-  // ↑/↓ 不劫持输入），避免两处守卫日后漂移；② 这五个键在主 switch 中本无绑定，抽屉关闭时
-  // 本分支零参与（handleTocKeys 内部还有 drawer hidden 二次守卫），抽屉开着也不挤压
-  // ←/→/PageUp/PageDown/t/+/−/0/w 等既有键位——它们原样直落主 switch，零回归。
-  if (handleTocKeys(e)) { e.preventDefault(); return; }
-  let handled = true;
-  switch (e.key) {
-    case 'ArrowLeft':
-    case 'PageUp':
-      jumpToPage(state.currentPage - 1);
-      break;
-    case 'ArrowRight':
-    case 'PageDown':
-      jumpToPage(state.currentPage + 1);
-      break;
-    case '+':
-    case '=':
-      zoomStep(1);
-      break;
-    case '-':
-    case '_':
-      zoomStep(-1);
-      break;
-    case '0':
-      setZoom(1, false); // 恢复 100%（相对页面原始尺寸）
-      break;
-    case 'w':
-    case 'W':
-      toggleFitWidth();
-      break;
-    // R20：t/T 开合大纲目录抽屉（等价点「☰」入口；无大纲的书 openToc 内部直接返回，
-    // 无操作不报错。输入框聚焦已在上方守卫放行，不会劫持输入。）
-    case 't':
-    case 'T':
-      if ($('toc-drawer').hidden) openToc();
-      else closeToc();
-      break;
-    default:
-      handled = false;
-  }
-  if (handled) e.preventDefault();
+// —— Keyboard navigation, search shortcut, and TOC keys via viewer-common.js ——
+installKeyboardRouter({
+  isTocFocused: function () {
+    const d = $('toc-drawer');
+    return !!(d && !d.hidden);
+  },
+  onTocKey: function (e) {
+    if (e.key === 'Escape') {
+      closeToc();
+      e.preventDefault();
+      return true;
+    }
+    if (handleTocKeys(e)) {
+      e.preventDefault();
+      return true;
+    }
+    return false;
+  },
+  onSearchShortcut: function () {
+    const inp = $('search-input');
+    if (!inp) return;
+    inp.focus();
+    try { inp.select(); } catch (_) {}
+  },
+  onPageKey: function (e) {
+    if (e.key === 'Escape') {
+      if (paraDrawerOpen) { setParaDrawerOpen(false); e.preventDefault(); return true; }
+      return false;
+    }
+    if (e.ctrlKey || e.metaKey || e.altKey) return false;
+    let handled = true;
+    switch (e.key) {
+      case 'ArrowLeft':
+      case 'PageUp':
+        jumpToPage(state.currentPage - 1);
+        break;
+      case 'ArrowRight':
+      case 'PageDown':
+        jumpToPage(state.currentPage + 1);
+        break;
+      case '+':
+      case '=':
+        zoomStep(1);
+        break;
+      case '-':
+      case '_':
+        zoomStep(-1);
+        break;
+      case '0':
+        setZoom(1, false);
+        break;
+      case 'w':
+      case 'W':
+        toggleFitWidth();
+        break;
+      case 't':
+      case 'T':
+        if ($('toc-drawer').hidden) openToc();
+        else closeToc();
+        break;
+      default:
+        handled = false;
+    }
+    if (handled) e.preventDefault();
+    return handled;
+  },
 });
 
 // —— 滚动同步页码（1.6：翻页即记忆位置；抽成函数供渲染完成后重算）——
@@ -963,7 +1277,7 @@ function renderTocList() {
   // aria-selected 初值 false，由 updateTocHighlight 与 .active 同源维护（当前页=选中项）。
   list.innerHTML = tocState.entries.map(function (en, i) {
     const pad = 10 + en.depth * TOC_INDENT;
-    return '<button id="toc-item-' + i + '" role="option" aria-selected="false" class="toc-item' + (en.disabled ? ' disabled' : '') + '" data-idx="' + i + '"' +
+    return '<button id="toc-item-' + i + '" role="option" aria-selected="false" class="toc-item' + (en.disabled ? ' disabled' : '') + '" data-idx="' + i + '" data-key="' + i + '"' +
       ' type="button" style="padding-left:' + pad + 'px" title="' + escapeTocHtml(en.title) + '">' +
       escapeTocHtml(en.title) + '</button>';
   }).join('');
@@ -1012,16 +1326,18 @@ function updateTocHighlight() {
 $('btn-toc').addEventListener('click', openToc);
 $('toc-close').addEventListener('click', function () { closeToc(); });
 $('toc-backdrop').addEventListener('click', function () { closeToc(); });
-$('toc-list').addEventListener('click', function (e) {
-  const b = e.target.closest && e.target.closest('.toc-item');
-  if (!b || b.classList.contains('disabled')) return; // 灰显条目不可点
-  activateTocEntry(Number(b.dataset.idx)); // R30：与键盘 Enter 共用「跳页+关抽屉」同一条链路
-});
-// Esc 关抽屉（与 ePub 阅读器一致；搜索框 Esc 清词归 1.7 自己的 keydown，互不影响——
-// 上面的翻页快捷键监听只处理翻页/缩放键，也不劫持 Esc）
-document.addEventListener('keydown', function (e) {
-  if (e.key !== 'Escape') return;
-  if (!$('toc-drawer').hidden) closeToc();
+createTocController({
+  tocEl: $('toc-list'),
+  getEntries: function () {
+    return Array.from($('toc-list').querySelectorAll('.toc-item:not(.disabled)'));
+  },
+  getCurrentKey: function () {
+    const i = tocState.entries.findIndex(function (en) { return !en.disabled && en.page === state.currentPage; });
+    return i >= 0 ? String(i) : null;
+  },
+  onActivate: function (key) {
+    activateTocEntry(Number(key));
+  },
 });
 
 // ========================= R30：目录抽屉键盘导航 =========================
@@ -1138,70 +1454,16 @@ function handleTocKeys(e) {
 // 拦掉 pointer 兼容手势链路，防止拖拽把手误触取词/气泡；拖拽中 body.toc-resizing
 // 置 user-select:none，扫过目录条目/页面文本也不会划选出词。
 const TOC_WIDTH_KEY = 'rv:pdf:tocw'; // 宽度记忆键（全局像素值）
-const TOC_W_DEFAULT = 320;          // 与 viewer.css #toc-drawer width 默认值一致（min(320px, 84vw)）
 const TOC_W_MIN = 180;              // 最窄 180px
 const TOC_W_MAX_RATIO = 0.5;        // 最宽不超过视口 50%（窗口过窄时仍保底 min）
 
-function tocMaxWidth() {
-  return Math.max(TOC_W_MIN, Math.floor(window.innerWidth * TOC_W_MAX_RATIO));
-}
-// 非法值钳制：非数字 → 默认宽；<180 → 180；>视口 50% → 视口 50%（视口过窄时 min 兜底）
-function tocClampWidth(w) {
-  w = Number(w);
-  if (!isFinite(w) || w <= 0) return TOC_W_DEFAULT;
-  return Math.min(Math.max(Math.round(w), TOC_W_MIN), tocMaxWidth());
-}
-// 启动/无记忆时：读记忆并写 inline width；无合法数字记忆 → 清 inline 恢复 CSS 默认宽
-// （清除 localStorage 后重开即回默认宽 320px；非法值钳制后生效，不回默认）
-function tocApplySavedWidth() {
-  const d = $('toc-drawer');
-  let w = null;
-  try { w = Number(localStorage.getItem(TOC_WIDTH_KEY)); } catch (_) { w = NaN; }
-  if (isFinite(w) && w > 0) d.style.width = tocClampWidth(w) + 'px';
-  else d.style.width = '';
-}
-function tocSaveWidth(w) {
-  try { localStorage.setItem(TOC_WIDTH_KEY, String(tocClampWidth(w))); } catch (_) {}
-}
-(function initTocResizer() {
-  const d = $('toc-drawer');
-  const h = $('toc-resizer');
-  if (!d || !h) return;
-  tocApplySavedWidth();
-  let dragging = false;
-  let startX = 0;
-  let startW = 0;
-  h.addEventListener('pointerdown', function (e) {
-    if (!e.isPrimary || d.hidden) return;
-    e.preventDefault(); // 拦掉 pointer→mouse 兼容事件（mousedown 不触发 content.js 取词手势）
-    e.stopPropagation(); // 本页有 content.js：把手上的按下不外泄，气泡/取词零误触
-    dragging = true;
-    startX = e.clientX;
-    startW = d.getBoundingClientRect().width;
-    document.body.classList.add('toc-resizing'); // user-select:none + 把手高亮线
-    try { h.setPointerCapture(e.pointerId); } catch (_) {} // 拖出把手/窗口仍持续收 pointermove
-  });
-  h.addEventListener('pointermove', function (e) {
-    if (!dragging) return;
-    e.preventDefault();
-    // 抽屉左缘贴屏幕左（left:0），把手在右缘：目标宽 = 起始宽 + 指针水平位移
-    d.style.width = tocClampWidth(startW + (e.clientX - startX)) + 'px';
-  });
-  function finish(e) {
-    if (!dragging) return;
-    dragging = false;
-    document.body.classList.remove('toc-resizing');
-    try { h.releasePointerCapture(e.pointerId); } catch (_) {}
-    tocSaveWidth(parseFloat(d.style.width) || startW); // pointerup 落盘（已钳制）
-  }
-  h.addEventListener('pointerup', finish);
-  h.addEventListener('pointercancel', finish);
-  // 双层窗口/缩放改变视口后，记忆宽可能超出新的 50% 上限 → 重钳防破布局
-  window.addEventListener('resize', function () {
-    const cur = parseFloat(d.style.width);
-    if (isFinite(cur) && cur > 0) d.style.width = tocClampWidth(cur) + 'px';
-  });
-})();
+initTocResizer({
+  resizerEl: $('toc-resizer'),
+  drawerEl: $('toc-drawer'),
+  storageKey: TOC_WIDTH_KEY,
+  minW: TOC_W_MIN,
+  maxW: Math.max(TOC_W_MIN, Math.floor(window.innerWidth * TOC_W_MAX_RATIO)),
+});
 
 // ========================= R18 结束 =========================
 
@@ -1347,6 +1609,9 @@ async function runSearch() {
   searchState.pageHits = pageHits;
   searchState.capped = capped;
   searchState.searching = false;
+  if (typeof searchCtrl !== 'undefined' && searchCtrl) {
+    searchCtrl.setState({ total: results.length, current: 0 });
+  }
   updateSearchCount();
   if (capped) {
     setLoadState('结果过多，仅显示前 999');
@@ -1406,6 +1671,9 @@ function goToResult(idx) {
   const n = searchState.results.length;
   if (!n) return;
   searchState.current = ((idx % n) + n) % n;
+  if (typeof searchCtrl !== 'undefined' && searchCtrl) {
+    searchCtrl.setState({ total: n, current: searchState.current });
+  }
   updateSearchCount();
   const r = searchState.results[searchState.current];
   if (!r) return;
@@ -1425,45 +1693,28 @@ function updateSearchCount() {
   el.title = s.capped ? '结果过多，仅显示前 999' : '';
 }
 
-// 1.7：搜索框交互（防抖 300ms；Enter 下一个；Esc 清除并交还焦点）
-$('search-input').addEventListener('input', function () {
-  const v = this.value;
-  clearTimeout(searchTimer);
-  searchTimer = setTimeout(function () {
-    searchState.query = v;
-    if (!v.trim()) { resetSearch(); return; }
+const searchCtrl = createSearchController({
+  inputEl: $('search-input'),
+  countEl: $('search-count'),
+  prevEl: $('search-prev'),
+  nextEl: $('search-next'),
+  delay: 300,
+  onSearch: function (q) {
+    searchState.query = q;
+    if (!q.trim()) {
+      resetSearch();
+      return { total: 0, current: 0 };
+    }
     runSearch().catch(function () {});
-  }, 300);
-});
-$('search-input').addEventListener('keydown', function (e) {
-  if (e.key === 'Escape') {
-    clearSearchBox();
-    this.blur();
-    e.preventDefault();
-  } else if (e.key === 'Enter') {
-    goToResult(searchState.current + 1);
-    e.preventDefault();
-  }
+  },
+  onJump: function (idx) {
+    goToResult(idx);
+  },
 });
 function clearSearchBox() {
-  try { $('search-input').value = ''; } catch (_) {}
-  resetSearch();
+  searchCtrl.clear();
 }
-$('search-prev').addEventListener('click', function () { goToResult(searchState.current - 1); });
-$('search-next').addEventListener('click', function () { goToResult(searchState.current + 1); });
 $('search-close').addEventListener('click', clearSearchBox);
-
-// 1.7：Ctrl+F / Cmd+F 聚焦搜索框（扩展页里浏览器自带查找用不上，直接接管）。
-// 单独挂监听：上面的键盘翻页处理对带修饰键的事件直接放行，互不影响。
-document.addEventListener('keydown', function (e) {
-  if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && String(e.key).toLowerCase() === 'f') {
-    const inp = $('search-input');
-    if (!inp) return;
-    e.preventDefault();
-    inp.focus();
-    try { inp.select(); } catch (_) {}
-  }
-});
 
 // —— 1.6 离开页面前兜底保存位置（防抖可能还没落盘）——
 window.addEventListener('pagehide', function () { clearTimeout(saveTimer); savePosNow(); });
@@ -1559,6 +1810,17 @@ window.__pvTest = {
   },
   tocOpen: function () { openToc(); }, // R18：受控开抽屉（等价点「☰」）
   tocClose: function () { closeToc(); }, // R18：受控关抽屉（等价点 ✕ / backdrop / Esc）
+  paraStoreSize: function () { return paraStore.size; },
+  paraStoreGet: function (p) {
+    const e = paraStore.get(p);
+    return e ? { paras: e.paras.slice(), transSize: e.trans.size } : null;
+  },
+  paraDrawerOpen: function () { return paraDrawerOpen; },
+  setParaDrawerOpen: function (v) { setParaDrawerOpen(v); },
+  hoverRectCount: function (p) {
+    const h = state.pageEls[p - 1];
+    return h ? h.querySelectorAll('.rv-pdf-hover-layer .rv-pdf-hover-rect').length : 0;
+  },
   state: function () {
     return {
       page: state.currentPage,

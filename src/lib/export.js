@@ -115,7 +115,12 @@ export function toAnkiCsv(list, opts) {
 
 /** Anki 2.1.55+ 增强导入格式（TSV + html）：Back 附 通用/个人例句、搭配、词源 */
 function escapeAnkiField(v) {
-  return String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  return String(v ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/\t/g, ' ')
+    .replace(/\r\n|\r|\n/g, '<br>');
 }
 
 export function toAnkiTsvEnriched(rows) {
@@ -135,12 +140,24 @@ export function toAnkiTsvEnriched(rows) {
         x.title ? `来源 ${x.title}` : '',
       ].filter(Boolean).map(escapeAnkiField).join('<br>');
     } else {
+      const extraSents = Array.isArray(x.sentences)
+        ? x.sentences.filter((s) => s && s !== x.sentence).slice(0, 4)
+        : [];
+      const encLines = Array.isArray(x.encounters) && x.encounters.length
+        ? x.encounters.slice(0, 3).map((en) => {
+            const sn = String((en && (en.snippet || en.sentence)) || '').trim();
+            const src = [en && en.sourceType, en && en.title].filter(Boolean).join(' · ');
+            return sn ? `语境${src ? `[${src}]` : ''} ${sn}` : '';
+          }).filter(Boolean)
+        : [];
       back = [
         x.phonetic,
         x.pos,
         x.meaning,
         x.defEn,
         x.example ? `例句 ${x.example.s}${x.example.s2 ? ` ／ ${x.example.s2}` : ''}` : (x.sentence ? `例句 ${x.sentence}` : ''),
+        extraSents.length ? `更多例句 ${extraSents.join(' ／ ')}` : '',
+        encLines.length ? encLines.join(' ／ ') : '',
         Array.isArray(x.colloc) && x.colloc.length ? `搭配 ${x.colloc.map((p) => `${p[0]} ${p[1]}`).join(' · ')}` : '',
         x.etym ? `词源 ${x.etym}` : '',
       ].filter(Boolean).map(escapeAnkiField).join('<br>');
@@ -164,16 +181,25 @@ export function toAnkiTsvEnriched(rows) {
  *  空/缺字段由 SW 端兜底（front 为空的词条会被 Anki 端判为 skipped）。 */
 export function toAnkiPushItems(list) {
   const items = Array.isArray(list) ? list : [];
-  return items.map((x) => ({
-    word: String((x && x.word) || ''),
-    phonetic: String((x && x.phonetic) || ''),
-    pos: String((x && x.pos) || ''),
-    meaning: String((x && x.meaning) || ''),
-    defEn: String((x && x.defEn) || ''),
-    sentence: String((x && x.sentence) || ''),
-    title: String((x && x.title) || ''),
-    stage: Number((x && x.stage) || 0) || 0,
-  }));
+  return items.map((x) => {
+    const out = {
+      word: String((x && x.word) || ''),
+      phonetic: String((x && x.phonetic) || ''),
+      pos: String((x && x.pos) || ''),
+      meaning: String((x && x.meaning) || ''),
+      defEn: String((x && x.defEn) || ''),
+      sentence: String((x && x.sentence) || ''),
+      title: String((x && x.title) || ''),
+      stage: Number((x && x.stage) || 0) || 0,
+    };
+    if (x && x.url) out.url = String(x.url);
+    const clipId = x && ((x.meta && (x.meta.audioClipId || x.meta.utteranceId)) || x.audioClipId);
+    if (clipId) out.audioClipId = String(clipId);
+    if (x && x.meta && typeof x.meta === 'object' && x.meta.videoTimeSec != null) {
+      out.meta = { videoTimeSec: Number(x.meta.videoTimeSec) || 0 };
+    }
+    return out;
+  });
 }
 
 function mdOneLine(s) {
@@ -205,6 +231,16 @@ export function toMarkdown(list, title = 'Reuters 生词本') {
     if (x.meaning) lines.push(`- 释义：${x.meaning}`);
     if (x.defEn) lines.push(`- 英文：${x.defEn}`);
     if (x.sentence) lines.push(`- 例句：${x.sentence}`);
+    const extraSents = Array.isArray(x.sentences) ? x.sentences.filter((s) => s && s !== x.sentence).slice(0, 4) : [];
+    if (extraSents.length) lines.push(`- 更多例句：${extraSents.map(mdOneLine).join(' ／ ')}`);
+    if (Array.isArray(x.encounters) && x.encounters.length) {
+      for (const en of x.encounters.slice(0, 5)) {
+        if (!en || (!en.snippet && !en.url)) continue;
+        const srcTag = en.sourceType ? `[${en.sourceType}] ` : '';
+        const t = en.meta && en.meta.videoTimeSec ? ` @${Math.floor(en.meta.videoTimeSec)}s` : '';
+        lines.push(`- 上下文：${srcTag}${mdOneLine(en.snippet || '')}${en.url ? ` (${en.url}${t})` : ''}`);
+      }
+    }
     if (x.title) lines.push(`- 来源：${x.title}`);
     if (x.url) lines.push(`- 链接：${x.url}`);
     lines.push(`- 复习：第 ${x.stage || 0} 阶 · ${x.reviews || 0} 次 · 收藏 ${x.savedCount || 1} 次`);
@@ -246,7 +282,11 @@ export function stamp() {
 /** 1.6 R4：与 lib/storage.js 的 normalizeWord 同款拷贝（storage.js 本任务禁改，
  *  且备份合并需在无 chrome 环境的纯函数里用，故照抄保持行为一致） */
 function normalizeWordCopy(w) {
-  return String(w || '').trim().toLowerCase().replace(/^[^\w'-]+|[^\w'-]+$/g, '');
+  return String(w || '')
+    .replace(/[\u2018\u2019]/g, "'")
+    .trim()
+    .toLowerCase()
+    .replace(/^[^\w'-]+|[^\w'-]+$/g, '');
 }
 
 /** 1.6 R4：全量备份 JSON 字符串，结构 { app, version, exportedAt, words } */
@@ -279,15 +319,108 @@ export function parseJsonBackup(text) {
   return data.words;
 }
 
-/** 1.6 R4：同词合并的单条规则——updatedAt 新者胜，胜出者缺的字段（无该键/undefined/null）用旧条目补 */
+function sanitizeImportedEntry(raw) {
+  const out = {};
+  for (const [k, v] of Object.entries(raw || {})) {
+    if (k === '__proto__' || k === 'constructor' || k === 'prototype') continue;
+    if (v !== undefined) out[k] = v;
+  }
+  const strFields = ['id', 'word', 'phonetic', 'pos', 'meaning', 'defEn', 'sentence', 'title'];
+  for (const f of strFields) {
+    if (out[f] != null) out[f] = String(out[f]);
+  }
+  if (out.url != null) {
+    try {
+      const parsed = new URL(String(out.url));
+      out.url = (parsed.protocol === 'https:' || parsed.protocol === 'http:') ? parsed.href : '';
+    } catch (_) {
+      out.url = '';
+    }
+  }
+  const numFields = [
+    'stage', 'reviews', 'lapses', 'ease', 'stability', 'difficulty',
+    'fsrsState', 'desiredRetention', 'scheduledDays',
+    'createdAt', 'updatedAt', 'dueAt', 'lastReviewAt', 'savedCount', 'graduatedAt', 'ankiedAt',
+  ];
+  for (const f of numFields) {
+    if (out[f] !== undefined && out[f] !== null) {
+      const n = Number(out[f]);
+      if (Number.isFinite(n)) out[f] = n;
+      else delete out[f];
+    }
+  }
+  return out;
+}
+
+function mergeStringArrays(primary, secondary, limit = 20) {
+  const out = [];
+  const seen = new Set();
+  for (const arr of [primary, secondary]) {
+    if (!Array.isArray(arr)) continue;
+    for (const v of arr) {
+      const s = String(v || '').trim();
+      if (!s || seen.has(s)) continue;
+      seen.add(s);
+      out.push(s);
+      if (out.length >= limit) return out;
+    }
+  }
+  return out;
+}
+
+function mergeGradeHistories(h1, h2, limit = 200) {
+  const byTs = new Map();
+  for (const arr of [h1, h2]) {
+    if (!Array.isArray(arr)) continue;
+    for (const ev of arr) {
+      if (!ev || typeof ev !== 'object') continue;
+      const t = Number(ev.t);
+      const g = String(ev.g || '');
+      if (!Number.isFinite(t) || t <= 0 || !g) continue;
+      if (!byTs.has(t)) byTs.set(t, { t, g });
+    }
+  }
+  if (!byTs.size) return undefined;
+  const merged = [...byTs.values()].sort((a, b) => a.t - b.t);
+  return merged.length > limit ? merged.slice(merged.length - limit) : merged;
+}
+
+/** 1.6 R4 + v2.1：同词合并单条规则——updatedAt 新者胜，补缺字段，并合并去重 tags/sentences/forms/gradeHistory 避免丢失语境。 */
 function mergeWordEntry(oldItem, newItem) {
-  const oldTs = Number(oldItem.updatedAt || oldItem.createdAt) || 0;
-  const newTs = Number(newItem.updatedAt || newItem.createdAt) || 0;
-  if (newTs <= oldTs) return { ...oldItem }; // 旧条目仍新：保持原样
-  const out = { ...oldItem };                // 新条目胜出：以旧条目打底补缺字段，再覆盖新值
-  for (const [k, v] of Object.entries(newItem)) {
+  const cleanOld = sanitizeImportedEntry(oldItem);
+  const cleanNew = sanitizeImportedEntry(newItem);
+  const oldTs = Number(cleanOld.updatedAt || cleanOld.createdAt) || 0;
+  const newTs = Number(cleanNew.updatedAt || cleanNew.createdAt) || 0;
+  const newWins = newTs > oldTs;
+  const winner = newWins ? cleanNew : cleanOld;
+  const loser = newWins ? cleanOld : cleanNew;
+
+  const out = { ...loser };
+  for (const [k, v] of Object.entries(winner)) {
+    if (k === '__proto__' || k === 'constructor' || k === 'prototype') continue;
     if (v !== undefined && v !== null) out[k] = v;
   }
+
+  // 合并多语境例句、标签、词形、评分历史与收藏次数（不丢失任意一方积累）
+  const tags = mergeStringArrays(winner.tags, loser.tags, 30);
+  if (tags.length) out.tags = tags;
+
+  const sents = mergeStringArrays(
+    [winner.sentence, ...(Array.isArray(winner.sentences) ? winner.sentences : [])],
+    [loser.sentence, ...(Array.isArray(loser.sentences) ? loser.sentences : [])],
+    8
+  );
+  if (sents.length) out.sentences = sents;
+
+  const forms = mergeStringArrays(winner.forms, loser.forms, 16);
+  if (forms.length) out.forms = forms;
+
+  const gh = mergeGradeHistories(winner.gradeHistory, loser.gradeHistory, 200);
+  if (gh) out.gradeHistory = gh;
+
+  const sc = Math.max(Number(winner.savedCount) || 1, Number(loser.savedCount) || 1);
+  if (sc > 1 || winner.savedCount != null || loser.savedCount != null) out.savedCount = sc;
+
   return out;
 }
 
@@ -315,7 +448,7 @@ export function mergeJsonBackup(current, incoming) {
       if (!key) { skipped += 1; continue; }
       const hit = byWord.get(key);
       if (!hit) {
-        const item = { ...raw };
+        const item = sanitizeImportedEntry(raw);
         if (!item.id || usedIds.has(item.id)) item.id = genId();
         usedIds.add(item.id);
         item.createdAt = Number(item.createdAt) || Date.now();
@@ -446,3 +579,62 @@ export function toWordList(words, opts = {}) {
   }
   return out.length ? out.join('\n') + '\n' : '';
 }
+
+/** Obsidian Markdown 导出：含 YAML frontmatter、来源分节、callout 例句与双链标签。 */
+export function toObsidianMarkdown(list, opts = {}) {
+  const items = Array.isArray(list) ? list : [];
+  const title = String(opts.title || '新闻取词 Obsidian 知识库').trim();
+  const nowIso = new Date().toISOString();
+  const lines = [
+    '---',
+    `title: "${title.replace(/"/g, '\\"')}"`,
+    `exported_at: ${nowIso}`,
+    `count: ${items.length}`,
+    'tags: [english-vocab, news-vocab]',
+    '---',
+    '',
+    `# ${title}`,
+    '',
+  ];
+  const bySource = new Map();
+  for (const x of items) {
+    if (!x || typeof x !== 'object') continue;
+    const key = String(x.title || x.url || '未分类来源').trim();
+    if (!bySource.has(key)) bySource.set(key, []);
+    bySource.get(key).push(x);
+  }
+  for (const [src, entries] of bySource.entries()) {
+    lines.push(`## ${src}`, '');
+    const firstUrl = entries.find((e) => e && e.url)?.url;
+    if (firstUrl) lines.push(`> 来源链接: ${firstUrl}`, '');
+    for (const x of entries) {
+      const sent = isSentCard(x);
+      const head = sent ? mdOneLine(x.sentence || x.word) : String(x.word || '');
+      const tags = userTagsOf(x).map((t) => `#${t.replace(/\s+/g, '_')}`).join(' ');
+      lines.push(`### ${head}${tags ? ' ' + tags : ''}`);
+      if (!sent && x.phonetic) lines.push(`- **音标**: \`${x.phonetic}\` ${x.pos ? `(${x.pos})` : ''}`);
+      if (x.meaning) lines.push(`- **${sent ? '译文' : '释义'}**: ${x.meaning}`);
+      if (x.defEn) lines.push(`- **En**: ${x.defEn}`);
+      const allSents = [x.sentence, ...(Array.isArray(x.sentences) ? x.sentences : [])]
+        .map((s) => mdOneLine(s))
+        .filter((s, idx, arr) => s && arr.indexOf(s) === idx);
+      for (const s of allSents.slice(0, 5)) {
+        lines.push(`> [!quote]`, `> ${s}`);
+      }
+      if (Array.isArray(x.encounters) && x.encounters.length) {
+        for (const en of x.encounters.slice(0, 5)) {
+          if (!en) continue;
+          const sn = mdOneLine(en.snippet || '');
+          const st = en.sourceType ? `[${en.sourceType}] ` : '';
+          if (sn) lines.push(`- **上下文**: ${st}${sn}${en.url ? ` ([原文](${en.url}))` : ''}`);
+        }
+      }
+      const stab = Number(x.stability);
+      const fsrsMeta = Number.isFinite(stab) && stab > 0 ? ` · S=${stab.toFixed(1)}d` : '';
+      lines.push(`- **SRS**: 阶段 ${x.stage || 0}${x.graduated ? ' (已掌握)' : ''} · 复习 ${x.reviews || 0} 次${fsrsMeta}`);
+      lines.push('');
+    }
+  }
+  return lines.join('\n');
+}
+

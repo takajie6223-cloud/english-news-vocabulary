@@ -345,3 +345,83 @@ body.toc-resizing .toc-resizer::after { background: #fa6400; }
 /* 拖拽中禁选正文：pointermove 扫过目录条目/页面文本不会划选（取词手势随之无选区可取） */
 body.toc-resizing { user-select: none; -webkit-user-select: none; }
 body.toc-resizing #toc-drawer { cursor: col-resize; }
+
+/* —— Wave 2：右侧双语段落对照抽屉 + textLayer 悬停联合高亮层 —— */
+#para-drawer {
+  position: fixed;
+  top: var(--bar-h);
+  right: 0;
+  bottom: 0;
+  width: min(390px, 40vw);
+  z-index: 42;
+  display: flex;
+  flex-direction: column;
+  background: var(--bar-bg);
+  color: var(--bar-fg);
+  border-left: 1px solid var(--bar-border);
+  box-shadow: -6px 0 24px rgba(26, 26, 24, 0.18);
+  transform: translateX(100%);
+  transition: transform 0.2s ease;
+}
+#para-drawer.open { transform: translateX(0); }
+#para-drawer[hidden] { display: none; }
+#para-drawer-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--bar-border);
+  font-weight: 600;
+  font-size: 13.5px;
+}
+#para-drawer-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 12px 14px 48px;
+}
+#para-drawer .rv-pdf-paras {
+  display: block;
+  margin: 0 0 14px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--bar-border);
+  background: var(--bar-bg);
+  color: var(--bar-fg);
+}
+#para-drawer .rv-pdf-para {
+  margin: 0 0 10px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  font-size: 13.5px;
+  line-height: 1.65;
+  cursor: pointer;
+  transition: background 0.12s ease;
+}
+#para-drawer .rv-pdf-para:hover,
+#para-drawer .rv-pdf-para.rv-pdf-para-active {
+  background: rgba(250, 100, 0, 0.12);
+}
+@media (min-width: 960px) {
+  body.para-drawer-open #scroll {
+    padding-right: min(404px, 42vw);
+  }
+}
+.rv-pdf-hover-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  overflow: hidden;
+}
+.rv-pdf-hover-rect {
+  position: absolute;
+  background: rgba(250, 100, 0, 0.18);
+  border-bottom: 2px solid rgba(250, 100, 0, 0.65);
+  border-radius: 2px;
+}
+#btn-bilingual.active {
+  background: rgba(250, 100, 0, 0.14);
+  color: #fa6400;
+  border-color: rgba(250, 100, 0, 0.45);
+}

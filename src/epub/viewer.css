@@ -124,7 +124,7 @@ body.theme-dark {
 .tbtn:hover { background: var(--tbtn-hover); }
 
 /* —— 1.7 全文搜索：工具栏搜索框 —— */
-#search-box { display: inline-flex; align-items: center; }
+#search-box { display: inline-flex; align-items: center; gap: 4px; }
 #search-input {
   width: 128px;
   border: 1px solid var(--tbtn-border);
@@ -135,6 +135,7 @@ body.theme-dark {
   padding: 5px 9px;
 }
 #search-input:focus { outline: 1px solid #fa6400; }
+#search-prev, #search-next { padding: 4px 7px; font-size: 12px; }
 
 #scroll { flex: 1; overflow: auto; position: relative; }
 
@@ -163,6 +164,7 @@ body.theme-dark {
 }
 
 .epub-ch { font-size: var(--epub-fs); line-height: 1.6; color: var(--reader-fg); } /* 1.6：行距 1.75 → 1.6 */
+.epub-ch.epub-ch-placeholder { min-height: 480px; }
 .epub-ch + .epub-ch { margin-top: 2.2em; }
 .epub-ch p { margin: 0 0 0.9em; text-align: justify; }
 .epub-ch h1, .epub-ch h2, .epub-ch h3, .epub-ch h4, .epub-ch h5, .epub-ch h6 {

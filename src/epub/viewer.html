@@ -17,7 +17,9 @@
     <div class="spacer"></div>
     <!-- 1.7：全文搜索（≥2 字符防抖 400ms，逐章取 zip 内 xhtml 文本搜；结果在右侧抽屉） -->
     <span id="search-box">
-      <input id="search-input" type="text" placeholder="全书搜索" title="输入至少 2 个字符，自动搜索全书" aria-label="ePub 全文搜索" />
+      <input id="search-input" type="text" placeholder="全书搜索" title="输入至少 2 个字符，自动搜索全书（Ctrl+F）" aria-label="ePub 全文搜索" />
+      <button id="search-prev" class="tbtn" type="button" title="上一个结果">↑</button>
+      <button id="search-next" class="tbtn" type="button" title="下一个结果">↓</button>
     </span>
     <span id="load-state"></span>
     <button id="font-minus" class="tbtn" type="button" title="字号缩小（自动记忆）">A−</button>
@@ -66,7 +68,6 @@
        content.js 原为解析期 classic 脚本，会在桥接层之前取走原生 matchMedia，故改 defer。 -->
   <script type="module" src="viewer.js"></script>
   <script src="vendor/jszip.min.js"></script>
-  <script defer src="../lib/local-dict.js"></script>
-  <script defer src="../content/content.js"></script>
+  <script defer src="../../dist/content.js"></script>
 </body>
 </html>

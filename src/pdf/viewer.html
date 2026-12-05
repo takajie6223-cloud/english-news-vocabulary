@@ -26,6 +26,7 @@
     <button id="zoom-in" class="tbtn" type="button" title="放大（+）">+</button>
     <!-- 1.6：适应宽度切换 / 页码输入跳页 / 深浅色切换 -->
     <button id="btn-fit" class="tbtn" type="button" title="适应宽度（w）">适宽</button>
+    <button id="btn-bilingual" class="tbtn" type="button" title="双语对照抽屉（右侧段落视图）" hidden>对照</button>
     <!-- R18：大纲目录入口——文档有大纲（getOutline 非空）才由 viewer.js 放开 hidden，
          无大纲不出现不占位（多数扫描版/简单 PDF 保持原工具栏） -->
     <button id="btn-toc" class="tbtn" type="button" title="打开目录（t / 文档大纲）" hidden>☰ 目录</button>
@@ -45,6 +46,13 @@
     </div>
     <div id="err-card" hidden></div>
   </main>
+  <aside id="para-drawer" hidden aria-label="PDF 段落双语对照">
+    <div id="para-drawer-head">
+      <span>段落对照</span>
+      <button id="para-drawer-close" class="tbtn" type="button" title="关闭对照">×</button>
+    </div>
+    <div id="para-drawer-body"></div>
+  </aside>
   <!-- R18：大纲目录抽屉（左侧滑入，交互对齐 ePub 目录抽屉：backdrop 点击 / Esc / ✕ 关闭；
        深浅主题由 viewer.css 的 body 主题变量自动跟随）。
        R30：抽屉 role=dialog（配合既有 aria-label）；列表 role=listbox（条目 role=option、
@@ -64,7 +72,6 @@
        放在前面——它顶部的 matchMedia 桥接层必须先于 content.js 就位，气泡深色才能跟随
        阅读器手动主题（body.theme-dark / theme-light）。 -->
   <script type="module" src="viewer.js"></script>
-  <script defer src="../lib/local-dict.js"></script>
-  <script defer src="../content/content.js"></script>
+  <script defer src="../../dist/content.js"></script>
 </body>
 </html>

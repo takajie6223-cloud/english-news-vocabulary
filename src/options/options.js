@@ -1,5 +1,19 @@
-import { getSettings, saveSettings, toContentSettings, isValidLlmBaseUrl, LLM_PRESETS, getVocab, saveVocab, DEFAULT_SETTINGS } from '../lib/storage.js';
+import {
+  getSettings,
+  saveSettings,
+  toContentSettings,
+  isValidLlmBaseUrl,
+  LLM_PRESETS,
+  getVocab,
+  saveVocab,
+  DEFAULT_SETTINGS,
+  SECRET_SETTING_KEYS,
+} from '../lib/storage.js';
 import { toJsonBackup, downloadText, stamp } from '../lib/export.js'; // 1.7 数据管理：JSON 备份导出（与侧栏同一套函数）
+import { EDGE_VOICES } from '../background/edge-tts.js';
+import { confirmDialog } from '../sidepanel/dialog.js';
+import { showToast } from '../sidepanel/toast.js';
+import { initOnboardingWizard, initOptionsFilter } from './wizard.js';
 
 const ids = [
   'translateSource',
@@ -29,6 +43,58 @@ const ids = [
 
 const $ = (id) => document.getElementById(id);
 
+function applyOptionsTheme(mode) {
+  const m = mode === 'dark' || mode === 'light' ? mode : 'auto';
+  if (m === 'auto') document.documentElement.removeAttribute('data-theme');
+  else document.documentElement.setAttribute('data-theme', m);
+}
+
+function isWebTab(tab) {
+  return !!(tab && tab.id != null && typeof tab.url === 'string' && /^(https?|chrome-extension):/i.test(tab.url));
+}
+
+// 分类 Tab 过滤与锚点导航
+let optionsFilterCtrl = null;
+const DEFAULT_COLLAPSED_CARDS = [
+  'sec-llm',
+  'sec-livecap',
+  'sec-data',
+  'sec-sync',
+  'sec-anki',
+  'sec-diag',
+  'sec-advanced',
+  'sec-keys',
+  'sec-mysites',
+];
+
+const optTabsWrap = $('opt-tabs');
+if (optTabsWrap) {
+  optTabsWrap.addEventListener('click', (ev) => {
+    const tabBtn = ev.target.closest('.opt-tab[data-cat]');
+    if (!tabBtn) return;
+    const cat = tabBtn.dataset.cat || 'all';
+    optTabsWrap.querySelectorAll('.opt-tab[data-cat]').forEach((b) => {
+      const active = b === tabBtn;
+      b.classList.toggle('active', active);
+      b.setAttribute('aria-selected', String(active));
+    });
+    document.querySelectorAll('.wrap > section.card[data-cat]').forEach((sec) => {
+      const show = cat === 'all' || sec.dataset.cat === cat;
+      sec.classList.toggle('opt-hidden', !show);
+      if (show && cat !== 'all' && optionsFilterCtrl) {
+        optionsFilterCtrl.setCardCollapsed(sec, false, false);
+      }
+    });
+    document.querySelectorAll('#sec-nav a[href^="#"]').forEach((a) => {
+      const id = (a.getAttribute('href') || '').slice(1);
+      const sec = document.getElementById(id)?.closest('.card');
+      const hidden = !!sec && sec.classList.contains('opt-hidden');
+      a.classList.toggle('opt-hidden', hidden);
+      a.style.display = hidden ? 'none' : '';
+    });
+  });
+}
+
 // —— R11 锚点导航：点击顶部导航条平滑滚动到对应分组卡片 ——
 // id 加在各 card 的 h2 上；滚动目标取 h2 所在 section（含描边整体入视口，scroll-margin-top 留边距）。
 // 纯前端：不写任何存储。
@@ -37,12 +103,40 @@ document.querySelectorAll('#sec-nav a[href^="#"]').forEach((a) => {
     e.preventDefault();
     const target = document.getElementById((a.getAttribute('href') || '').slice(1));
     if (!target) return;
-    (target.closest('.card') || target).scrollIntoView({ behavior: 'smooth', block: 'start' });
+    const card = target.closest('.card');
+    if (card && optionsFilterCtrl) optionsFilterCtrl.setCardCollapsed(card, false, false);
+    document.querySelectorAll('#sec-nav a').forEach((x) => x.classList.toggle('active', x === a));
+    (card || target).scrollIntoView({ behavior: 'smooth', block: 'start' });
   });
 });
 
+let cachedSyncConfig = { ...DEFAULT_SETTINGS.syncConfig };
+
+function populateEdgeVoices() {
+  const sel = $('edgeTtsVoice');
+  if (!sel || sel.options.length > 0) return;
+  for (const v of EDGE_VOICES) {
+    const o = document.createElement('option');
+    o.value = v.id;
+    o.textContent = v.label || v.name || v.id;
+    sel.appendChild(o);
+  }
+}
+populateEdgeVoices();
+
 function fill(settings) {
+  applyOptionsTheme(settings.themeMode);
+  if ($('themeMode')) {
+    $('themeMode').value = (settings.themeMode === 'dark' || settings.themeMode === 'light') ? settings.themeMode : 'auto';
+  }
   $('translateSource').value = settings.translateSource;
+  if ($('ttsEngine')) {
+    $('ttsEngine').value = settings.ttsEngine === 'system' ? 'system' : 'edge';
+  }
+  if ($('edgeTtsVoice')) {
+    populateEdgeVoices();
+    $('edgeTtsVoice').value = settings.edgeTtsVoice || 'en-US-AriaNeural';
+  }
   if ($('lookupTrigger')) {
     $('lookupTrigger').value = (settings.lookupTrigger === 'dblclick' || settings.lookupTrigger === 'alt-click')
       ? settings.lookupTrigger : 'click';
@@ -52,10 +146,13 @@ function fill(settings) {
   $('bubbleDensity').value = settings.bubbleDensity === 'compact' ? 'compact' : 'full';
   $('ttsVoice').value = settings.ttsVoiceName || '';
   $('ttsRate').value = String(settings.ttsRate || 1);
+  if ($('autoPronounceLookup')) $('autoPronounceLookup').checked = settings.autoPronounceLookup !== false;
   $('enableSelection').checked = !!settings.enableSelection;
   $('sentenceDefault').checked = !!settings.sentenceDefault;
   $('hotkeysHint').checked = !!settings.hotkeysHint;
   $('enableLLM').checked = !!settings.enableLLM;
+  if ($('preferLlmForContext')) $('preferLlmForContext').checked = settings.preferLlmForContext !== false;
+  if ($('fastSentenceFirst')) $('fastSentenceFirst').checked = settings.fastSentenceFirst !== false;
   $('llmBaseUrl').value = settings.llmBaseUrl || '';
   $('llmModel').value = settings.llmModel || '';
   $('llmApiKey').value = settings.llmApiKey || '';
@@ -67,9 +164,28 @@ function fill(settings) {
   // R16 阅读统计开关（默认开，与 toContentSettings 的 !== false 语义一致）
   $('readStatsEnabled').checked = settings.readStatsEnabled !== false;
   $('reviewReminder').checked = !!settings.reviewReminder;
-  // 1.9 Anki 本地推送（ankiDeck 留空显示占位符「新闻取词生词本」，保存后由 SW 端回落默认牌组）
+  // 1.9 Anki 本地推送
   $('ankiEnabled').checked = !!settings.ankiEnabled;
   $('ankiDeck').value = settings.ankiDeck || '';
+  if ($('ankiModelName')) $('ankiModelName').value = settings.ankiModelName || 'Basic';
+  if ($('ankiFieldFront')) $('ankiFieldFront').value = (settings.ankiFieldMap && settings.ankiFieldMap.front) || 'Front';
+  if ($('ankiFieldBack')) $('ankiFieldBack').value = (settings.ankiFieldMap && settings.ankiFieldMap.back) || 'Back';
+
+  // 云同步配置
+  const sc = settings.syncConfig && typeof settings.syncConfig === 'object' ? settings.syncConfig : {};
+  cachedSyncConfig = { ...DEFAULT_SETTINGS.syncConfig, ...sc };
+  if ($('syncType')) $('syncType').value = settings.syncType || '';
+  if ($('syncUrl')) $('syncUrl').value = cachedSyncConfig.url || '';
+  if ($('syncUsername')) $('syncUsername').value = cachedSyncConfig.username || '';
+  if ($('syncPassword')) $('syncPassword').value = settings.syncPassword || '';
+  if ($('syncTargetId')) {
+    $('syncTargetId').value = settings.syncType === 'notion'
+      ? (cachedSyncConfig.pageId || '')
+      : (cachedSyncConfig.gistId || cachedSyncConfig.pageId || '');
+  }
+  if ($('syncTag')) $('syncTag').value = cachedSyncConfig.tag || 'english-vocab';
+  if ($('syncToken')) $('syncToken').value = settings.syncToken || '';
+  if ($('syncPassphrase')) $('syncPassphrase').value = settings.syncPassphrase || '';
   // R17 FSRS 间隔倍率：非法值（undefined/0/字符串/越界 0.5–2.0）回退显示 1×，与 SW 端 clampScale 口径一致；
   // 合法但不在选项集（下拉只列 6 档）同样回落 1×，保证显示始终落在有效档位
   const scaleSel = $('fsrsIntervalScale');
@@ -95,6 +211,27 @@ function fill(settings) {
   if ($('autoPauseShadowing')) {
     $('autoPauseShadowing').checked = !!settings.autoPauseShadowing;
   }
+  if ($('desiredRetention')) {
+    const r = Number(settings.desiredRetention);
+    const validR = Number.isFinite(r) && Array.from($('desiredRetention').options).some((o) => Number(o.value) === r);
+    $('desiredRetention').value = validR ? String(r) : '0.9';
+  }
+  if ($('autoResumeVideo')) $('autoResumeVideo').checked = settings.autoResumeVideo !== false;
+  if ($('ytDualOverlay')) $('ytDualOverlay').checked = settings.ytDualOverlay !== false;
+  if ($('twitchEnabled')) $('twitchEnabled').checked = settings.twitchEnabled !== false;
+  if ($('xAdapterEnabled')) $('xAdapterEnabled').checked = settings.xAdapterEnabled !== false;
+  if ($('preReadBrief')) $('preReadBrief').checked = settings.preReadBrief !== false;
+  if ($('liveCapBackend')) {
+    $('liveCapBackend').value = settings.liveCapBackend === 'deepgram' ? 'deepgram' : 'whisper';
+    $('liveCapWhisperUrl').value = settings.liveCapWhisperUrl || DEFAULT_SETTINGS.liveCapWhisperUrl;
+    $('liveCapWhisperModel').value = settings.liveCapWhisperModel || DEFAULT_SETTINGS.liveCapWhisperModel;
+    if ($('deepgramModel')) {
+      $('deepgramModel').value = settings.deepgramModel === 'nova-2-general' ? 'nova-2-general' : 'nova-3';
+    }
+    $('liveCapApiKey').value = settings.liveCapApiKey || '';
+    $('liveCapBilingual').checked = settings.liveCapBilingual !== false;
+    if ($('liveCapKeyterms')) $('liveCapKeyterms').value = settings.liveCapKeyterms || '';
+  }
   // R35 每日新词上限：非法值（undefined/非数字/负数/不在 0–50 六档）钳回 0（不限），与侧栏端消费口径一致；
   // 合法但不在选项集（下拉只列 6 档）同样回落 0，保证显示始终落在有效档位
   const dnlSel = $('settings-daily-new-limit');
@@ -107,18 +244,33 @@ function fill(settings) {
 }
 
 function collect() {
+  const syncType = $('syncType') ? $('syncType').value : '';
+  const targetId = $('syncTargetId') ? $('syncTargetId').value.trim() : '';
+  const syncConfig = {
+    url: $('syncUrl') ? $('syncUrl').value.trim() : (cachedSyncConfig.url || ''),
+    username: $('syncUsername') ? $('syncUsername').value.trim() : (cachedSyncConfig.username || ''),
+    gistId: syncType === 'notion' ? (cachedSyncConfig.gistId || '') : targetId,
+    pageId: syncType === 'gist' ? (cachedSyncConfig.pageId || '') : (syncType === 'notion' ? targetId : (cachedSyncConfig.pageId || '')),
+    tag: ($('syncTag') ? $('syncTag').value.trim() : '') || 'english-vocab',
+  };
   return {
+    themeMode: ($('themeMode') && ($('themeMode').value === 'dark' || $('themeMode').value === 'light')) ? $('themeMode').value : 'auto',
     translateSource: $('translateSource').value,
     lookupTrigger: ($('lookupTrigger') && ($('lookupTrigger').value === 'dblclick' || $('lookupTrigger').value === 'alt-click'))
       ? $('lookupTrigger').value : 'click',
     fontSize: Number($('fontSize').value) || 15,
     bubbleDensity: $('bubbleDensity').value === 'compact' ? 'compact' : 'full',
+    ttsEngine: ($('ttsEngine') && $('ttsEngine').value === 'system') ? 'system' : 'edge',
+    edgeTtsVoice: ($('edgeTtsVoice') && $('edgeTtsVoice').value) || 'en-US-AriaNeural',
     ttsVoiceName: $('ttsVoice').value,
     ttsRate: parseFloat($('ttsRate').value) || 1,
+    autoPronounceLookup: $('autoPronounceLookup') ? $('autoPronounceLookup').checked : true,
     enableSelection: $('enableSelection').checked,
     sentenceDefault: $('sentenceDefault').checked,
     hotkeysHint: $('hotkeysHint').checked,
     enableLLM: $('enableLLM').checked,
+    preferLlmForContext: $('preferLlmForContext') ? $('preferLlmForContext').checked : true,
+    fastSentenceFirst: $('fastSentenceFirst') ? $('fastSentenceFirst').checked : true,
     llmBaseUrl: $('llmBaseUrl').value.trim(),
     llmModel: $('llmModel').value.trim(),
     llmApiKey: $('llmApiKey').value.trim(),
@@ -129,9 +281,19 @@ function collect() {
     // R16 阅读统计开关：随「保存设置」统一提交，toContentSettings 会带上下发到 content
     readStatsEnabled: $('readStatsEnabled').checked,
     reviewReminder: $('reviewReminder').checked,
-    // 1.9 Anki 本地推送：随「保存设置」统一提交（SW 端 ANKI_PUSH / 测试连接读这两个键）
+    // 1.9 Anki 本地推送
     ankiEnabled: $('ankiEnabled').checked,
     ankiDeck: $('ankiDeck').value.trim(),
+    ankiModelName: ($('ankiModelName') && $('ankiModelName').value.trim()) || 'Basic',
+    ankiFieldMap: {
+      front: ($('ankiFieldFront') && $('ankiFieldFront').value.trim()) || 'Front',
+      back: ($('ankiFieldBack') && $('ankiFieldBack').value.trim()) || 'Back',
+    },
+    syncType,
+    syncConfig,
+    syncToken: $('syncToken') ? $('syncToken').value.trim() : '',
+    syncPassword: $('syncPassword') ? $('syncPassword').value.trim() : '',
+    syncPassphrase: $('syncPassphrase') ? $('syncPassphrase').value.trim() : '',
     // R17 FSRS 间隔倍率：随「保存设置」统一提交；仅存 sync（不进 toContentSettings 广播），
     // SW 端 REVIEW_GRADE 落账 nextDue 与侧栏预览消费该键
     fsrsIntervalScale: parseFloat($('fsrsIntervalScale').value) || 1,
@@ -149,6 +311,19 @@ function collect() {
     overduePriority: $('settings-overdue-priority').checked,
     highlightMode: ($('highlightMode') && $('highlightMode').value === 'learning') ? 'learning' : 'all',
     autoPauseShadowing: !!($('autoPauseShadowing') && $('autoPauseShadowing').checked),
+    desiredRetention: $('desiredRetention') ? (parseFloat($('desiredRetention').value) || 0.90) : 0.90,
+    autoResumeVideo: $('autoResumeVideo') ? $('autoResumeVideo').checked : true,
+    ytDualOverlay: $('ytDualOverlay') ? $('ytDualOverlay').checked : true,
+    twitchEnabled: $('twitchEnabled') ? $('twitchEnabled').checked : true,
+    xAdapterEnabled: $('xAdapterEnabled') ? $('xAdapterEnabled').checked : true,
+    preReadBrief: $('preReadBrief') ? $('preReadBrief').checked : true,
+    liveCapBackend: ($('liveCapBackend') && $('liveCapBackend').value === 'deepgram') ? 'deepgram' : 'whisper',
+    liveCapWhisperUrl: ($('liveCapWhisperUrl') ? $('liveCapWhisperUrl').value.trim() : '') || DEFAULT_SETTINGS.liveCapWhisperUrl,
+    liveCapWhisperModel: ($('liveCapWhisperModel') ? $('liveCapWhisperModel').value.trim() : '') || DEFAULT_SETTINGS.liveCapWhisperModel,
+    deepgramModel: ($('deepgramModel') && $('deepgramModel').value === 'nova-2-general') ? 'nova-2-general' : 'nova-3',
+    liveCapApiKey: $('liveCapApiKey') ? $('liveCapApiKey').value.trim() : '',
+    liveCapBilingual: $('liveCapBilingual') ? $('liveCapBilingual').checked : true,
+    liveCapKeyterms: $('liveCapKeyterms') ? $('liveCapKeyterms').value.trim() : '',
   };
 }
 
@@ -173,17 +348,43 @@ if (typeof speechSynthesis !== 'undefined') {
   speechSynthesis.addEventListener('voiceschanged', fillVoices);
 }
 
-$('btn-test-voice')?.addEventListener('click', () => {
+async function playVoiceSample({ accent, forceSystem = false } = {}) {
+  const sample = accent === 'uk'
+    ? 'Good afternoon. This is the British English voice preview.'
+    : 'This is a voice test. Resilient learners master words in context.';
+  const rate = parseFloat($('ttsRate').value) || 1;
+  const engine = forceSystem ? 'system' : ($('ttsEngine') ? $('ttsEngine').value : 'edge');
+  if (engine === 'edge') {
+    try {
+      const voice = accent ? undefined : ($('edgeTtsVoice') ? $('edgeTtsVoice').value : 'en-US-AriaNeural');
+      const res = await chrome.runtime.sendMessage({ type: 'EDGE_TTS_SYNTH', text: sample, voice, accent, rate }).catch(() => null);
+      if (res && res.ok && res.dataUrl) {
+        const audio = new Audio(res.dataUrl);
+        await audio.play();
+        return;
+      }
+    } catch (_) {}
+  }
   try {
-    const u = new SpeechSynthesisUtterance('This is a voice test.');
-    const v = speechSynthesis.getVoices().find((x) => x.name === $('ttsVoice').value);
+    const u = new SpeechSynthesisUtterance(sample);
+    const voices = speechSynthesis.getVoices();
+    let v = voices.find((x) => x.name === $('ttsVoice').value);
+    if (!v && accent) {
+      const wantLang = accent === 'uk' ? /^en[-_]GB/i : /^en[-_]US/i;
+      v = voices.find((x) => x && wantLang.test(x.lang));
+    }
     if (v) u.voice = v;
-    u.lang = (v && v.lang) || 'en-US';
-    u.rate = 0.95 * (parseFloat($('ttsRate').value) || 1);
+    u.lang = (v && v.lang) || (accent === 'uk' ? 'en-GB' : 'en-US');
+    u.rate = 0.95 * rate;
+    if (speechSynthesis.paused) speechSynthesis.resume();
     speechSynthesis.cancel();
     speechSynthesis.speak(u);
   } catch (_) {}
-});
+}
+
+$('btn-test-voice')?.addEventListener('click', () => playVoiceSample());
+$('btn-test-voice-us')?.addEventListener('click', () => playVoiceSample({ accent: 'us' }));
+$('btn-test-voice-uk')?.addEventListener('click', () => playVoiceSample({ accent: 'uk' }));
 
 $('fontSize').addEventListener('input', () => {
   $('fontSizeVal').textContent = `${$('fontSize').value}px`;
@@ -226,30 +427,110 @@ $('allSites')?.addEventListener('change', async () => {
   setTimeout(() => { msg.textContent = ''; msg.className = 'msg'; }, 4000);
 });
 
-$('btn-save').addEventListener('click', async () => {
+// Twitch 一键注入/启用（manifest 已内置覆盖，此处确保未禁用并立即注入已打开的 Twitch 标签页）
+$('btn-grant-twitch')?.addEventListener('click', async () => {
+  const msg = $('twitch-perm-msg');
+  try {
+    const res = await chrome.runtime.sendMessage({ type: 'REQUEST_TWITCH_SITE' }).catch(() => null);
+    if (res && res.needsPermission && chrome.permissions?.request) {
+      const granted = await chrome.permissions.request({
+        origins: ['https://www.twitch.tv/*', 'https://twitch.tv/*'],
+      });
+      if (!granted) {
+        if (msg) { msg.textContent = '未授予 Twitch 权限'; msg.className = 'msg err'; }
+        return;
+      }
+      await chrome.runtime.sendMessage({
+        type: 'REGISTER_SITE',
+        origin: 'https://www.twitch.tv',
+        pattern: 'https://www.twitch.tv/*',
+      }).catch(() => null);
+    }
+    await saveSettings({ twitchEnabled: true });
+    if ($('twitchEnabled')) $('twitchEnabled').checked = true;
+    if (msg) {
+      msg.textContent = 'Twitch.tv 已启用（内置支持，已同步注入已打开的页面）';
+      msg.className = 'msg ok';
+    }
+    loadUserSites();
+  } catch (e) {
+    if (msg) { msg.textContent = '操作失败：' + ((e && e.message) || e); msg.className = 'msg err'; }
+  }
+  setTimeout(() => { if (msg) { msg.textContent = ''; msg.className = 'msg'; } }, 4000);
+});
+
+let autoSaveTimer = 0;
+let settingsHydrated = false;
+
+async function commitSettings({ auto = false } = {}) {
   const patch = collect();
   if (patch.llmBaseUrl && !isValidLlmBaseUrl(patch.llmBaseUrl)) {
-    $('msg').textContent = 'LLM Base URL 必须是 https:// 地址';
+    $('msg').textContent = 'LLM Base URL 必须是 https:// 或本机 http://127.0.0.1 / localhost 地址';
     $('msg').className = 'msg err';
-    return;
+    return false;
+  }
+  if (patch.liveCapWhisperUrl && !isValidLlmBaseUrl(patch.liveCapWhisperUrl)) {
+    $('msg').textContent = 'Whisper HTTP 地址必须是 https:// 或本机 http://127.0.0.1 / localhost 地址';
+    $('msg').className = 'msg err';
+    return false;
   }
   try {
     await saveSettings(patch);
-    // 只广播 UI 配置，绝不把 API Key 发给 content script
     const safePatch = toContentSettings(patch);
     const tabs = await chrome.tabs.query({});
     for (const tab of tabs) {
+      if (!isWebTab(tab)) continue;
       chrome.tabs.sendMessage(tab.id, { type: 'SETTINGS_UPDATED', settings: safePatch }).catch(() => {});
     }
-    $('msg').textContent = '已保存';
+    const label = auto ? '已自动保存' : '已保存';
+    $('msg').textContent = label;
     $('msg').className = 'msg ok';
+    showToast(label, { type: 'ok', duration: 1500 });
     setTimeout(() => {
-      $('msg').textContent = '';
-      $('msg').className = 'msg';
+      if ($('msg').textContent === label) {
+        $('msg').textContent = '';
+        $('msg').className = 'msg';
+      }
     }, 1600);
+    return true;
   } catch (e) {
     $('msg').textContent = `保存失败：${e.message}`;
     $('msg').className = 'msg err';
+    showToast(`保存失败：${e.message}`, { type: 'err' });
+    return false;
+  }
+}
+
+function scheduleAutoSave() {
+  if (!settingsHydrated) return;
+  clearTimeout(autoSaveTimer);
+  $('msg').textContent = '待保存…';
+  $('msg').className = 'msg';
+  autoSaveTimer = setTimeout(() => { commitSettings({ auto: true }); }, 450);
+}
+
+$('btn-save').addEventListener('click', () => {
+  clearTimeout(autoSaveTimer);
+  commitSettings({ auto: false });
+});
+
+$('themeMode')?.addEventListener('change', (ev) => {
+  applyOptionsTheme(ev.target.value);
+});
+
+document.querySelector('.wrap')?.addEventListener('input', (ev) => {
+  const t = ev.target;
+  if (!t || t.id === 'allSites' || t.type === 'file' || t.tagName === 'BUTTON') return;
+  if (t.matches('input[type="text"], input[type="password"], input[type="range"]')) {
+    scheduleAutoSave();
+  }
+});
+
+document.querySelector('.wrap')?.addEventListener('change', (ev) => {
+  const t = ev.target;
+  if (!t || t.id === 'allSites' || t.type === 'file') return;
+  if (t.matches('input[type="checkbox"], select')) {
+    scheduleAutoSave();
   }
 });
 
@@ -260,6 +541,7 @@ document.querySelectorAll('[data-preset]').forEach((btn) => {
     $('llmBaseUrl').value = p.llmBaseUrl;
     $('llmModel').value = p.llmModel;
     $('enableLLM').checked = true;
+    scheduleAutoSave();
   });
 });
 
@@ -306,10 +588,12 @@ $('btn-fetch-models')?.addEventListener('click', async () => {
   }
 });
 
-$('btn-test-llm')?.addEventListener('click', async () => {
+async function runTestLlm() {
   const msg = $('llm-test-msg');
-  msg.textContent = '测试中…';
-  msg.className = 'msg';
+  if (msg) {
+    msg.textContent = '测试中…';
+    msg.className = 'msg';
+  }
   try {
     const res = await chrome.runtime.sendMessage({
       type: 'TEST_LLM',
@@ -318,20 +602,51 @@ $('btn-test-llm')?.addEventListener('click', async () => {
       llmApiKey: $('llmApiKey').value.trim(),
     });
     if (res && res.ok) {
-      // R76 观察项②：TEST_LLM 发的是表单现值（options.js:251-255），而查词链路 SW 端读已保存
-      // 设置——「测试连上了」≠「查词会用这套配置」，不点保存实际查词仍走旧值/旧密钥。成功文案
-      // 追加提示消歧（失败分支不动，保持原样）。
-      msg.textContent = '连上了：' + (res.model || 'ok') + '（测试用表单现值；点「保存设置」后才会用于查词）';
-      msg.className = 'msg ok';
-    } else {
-      msg.textContent = (res && res.error) || '连接失败';
-      msg.className = 'msg err';
+      const detail = '连上了：' + (res.model || 'ok') + '（测试用表单现值）';
+      if (msg) { msg.textContent = detail; msg.className = 'msg ok'; }
+      return { ok: true, detail };
     }
+    const errText = (res && res.error) || '连接失败';
+    if (msg) { msg.textContent = errText; msg.className = 'msg err'; }
+    return { ok: false, error: errText };
   } catch (e) {
-    msg.textContent = '连接失败：' + e.message;
-    msg.className = 'msg err';
+    const errText = '连接失败：' + e.message;
+    if (msg) { msg.textContent = errText; msg.className = 'msg err'; }
+    return { ok: false, error: errText };
   }
-});
+}
+
+async function runTestLivecap() {
+  const msg = $('livecap-test-msg');
+  if (msg) {
+    msg.textContent = '测试中…';
+    msg.className = 'msg';
+  }
+  try {
+    const res = await chrome.runtime.sendMessage({
+      type: 'TEST_LIVECAP',
+      backend: $('liveCapBackend').value,
+      whisperUrl: $('liveCapWhisperUrl').value.trim(),
+      whisperModel: $('liveCapWhisperModel').value.trim(),
+      apiKey: $('liveCapApiKey').value.trim(),
+    });
+    if (res && res.ok) {
+      const detail = (res.detail || '连接正常') + '（测试用表单现值）';
+      if (msg) { msg.textContent = detail; msg.className = 'msg ok'; }
+      return { ok: true, detail };
+    }
+    const errText = (res && res.error) || '连接失败';
+    if (msg) { msg.textContent = errText; msg.className = 'msg err'; }
+    return { ok: false, error: errText };
+  } catch (e) {
+    const errText = '连接失败：' + e.message;
+    if (msg) { msg.textContent = errText; msg.className = 'msg err'; }
+    return { ok: false, error: errText };
+  }
+}
+
+$('btn-test-llm')?.addEventListener('click', () => runTestLlm());
+$('btn-test-livecap')?.addEventListener('click', () => runTestLivecap());
 
 // —— R76 观察项③：双入口 settings 回读双保险（storage.onChanged） ——
 // 缺口（R62 ①(3)）：popup 荧光开关 / 侧栏拼写·填空·CSV 模板等写 sync settings 时，开着的
@@ -346,9 +661,12 @@ const CHECKBOX_ECHO = [
   ['sentenceDefault', 'sentenceDefault', false],
   ['hotkeysHint', 'hotkeysHint', false],
   ['enableLLM', 'enableLLM', false],
+  ['preferLlmForContext', 'preferLlmForContext', true],
+  ['fastSentenceFirst', 'fastSentenceFirst', true],
   ['allSites', 'allSites', false],
   ['pageHighlight', 'pageHighlight', true],
   ['ytPauseOnLookup', 'ytPauseOnLookup', true],
+  ['autoPronounceLookup', 'autoPronounceLookup', true],
   ['autoPronounceReview', 'autoPronounceReview', false],
   ['readStatsEnabled', 'readStatsEnabled', true],
   ['reviewReminder', 'reviewReminder', false],
@@ -358,11 +676,21 @@ const CHECKBOX_ECHO = [
   ['settings-lookup-history-persist', 'lookupHistoryPersist', false],
   ['settings-overdue-priority', 'overduePriority', false],
   ['autoPauseShadowing', 'autoPauseShadowing', false],
+  ['autoResumeVideo', 'autoResumeVideo', true],
+  ['ytDualOverlay', 'ytDualOverlay', true],
+  ['twitchEnabled', 'twitchEnabled', true],
+  ['xAdapterEnabled', 'xAdapterEnabled', true],
+  ['preReadBrief', 'preReadBrief', true],
+  ['liveCapBilingual', 'liveCapBilingual', true],
 ];
 chrome.storage.onChanged.addListener((changes, area) => {
   if (area !== 'sync') return;
   const nv = changes.settings && changes.settings.newValue;
   if (!nv || typeof nv !== 'object') return;
+  applyOptionsTheme(nv.themeMode);
+  if ($('themeMode') && (nv.themeMode === 'auto' || nv.themeMode === 'light' || nv.themeMode === 'dark')) {
+    $('themeMode').value = nv.themeMode;
+  }
   for (const [id, key, defaultOn] of CHECKBOX_ECHO) {
     const el = $(id);
     if (!el) continue;
@@ -372,24 +700,30 @@ chrome.storage.onChanged.addListener((changes, area) => {
 });
 
 // —— 1.9 Anki 本地推送：测试 AnkiConnect 连通性（SW → 127.0.0.1:8765，仅本机回环、无密钥） ——
-$('btn-test-anki')?.addEventListener('click', async () => {
+async function runTestAnki() {
   const msg = $('anki-test-msg');
-  msg.textContent = '测试中…';
-  msg.className = 'msg';
+  if (msg) {
+    msg.textContent = '测试中…';
+    msg.className = 'msg';
+  }
   try {
     const res = await chrome.runtime.sendMessage({ type: 'ANKI_TEST' });
     if (res && res.ok) {
-      msg.textContent = `已连接 AnkiConnect v${res.version ?? '?'}`;
-      msg.className = 'msg ok';
-    } else {
-      msg.textContent = '连接失败：' + ((res && res.error) || '请确认 Anki 已打开并安装 AnkiConnect 插件（插件代码 2053509284）');
-      msg.className = 'msg err';
+      const detail = `已连接 AnkiConnect v${res.version ?? '?'}`;
+      if (msg) { msg.textContent = detail; msg.className = 'msg ok'; }
+      return { ok: true, detail };
     }
+    const errText = '连接失败：' + ((res && res.error) || '请确认 Anki 已打开并安装 AnkiConnect 插件');
+    if (msg) { msg.textContent = errText; msg.className = 'msg err'; }
+    return { ok: false, error: errText };
   } catch (e) {
-    msg.textContent = '连接失败：' + e.message;
-    msg.className = 'msg err';
+    const errText = '连接失败：' + e.message;
+    if (msg) { msg.textContent = errText; msg.className = 'msg err'; }
+    return { ok: false, error: errText };
   }
-});
+}
+
+$('btn-test-anki')?.addEventListener('click', () => runTestAnki());
 
 // —— R12 运行诊断：GET_DIAG 只读各词典层/缓存装载状态（SW 端校验仅扩展页可调） ——
 // 数值语义：-1 = 尚未加载（懒加载属正常，点词后自动加载）；0 = 加载过但为空；>0 = 当前条目数。
@@ -423,7 +757,7 @@ function renderDiag(d) {
     const n = d.caches ? d.caches[k] : -1;
     const badge = n === -1 ? '<span class="diag-badge wait" title="懒加载属正常，点词后自动加载">⏳ 未载</span>' : '—';
     return `<tr><td>${name}</td><td>${n === -1 ? '—' : n}</td><td>${badge}</td></tr>`;
-  }).join('');
+  }).join('') + (d.tts ? `<tr><td>Edge TTS 缓存</td><td>${d.tts.cacheSize ?? 0}</td><td>${d.tts.circuitOpen ? '<span class="diag-badge warn">熔断冷却（本地兜底）</span>' : (d.tts.pooled ? '<span class="diag-badge ok">✅ 长连接复用中</span>' : '<span class="diag-badge mid">待命</span>')}</td></tr>` : '');
 }
 
 async function refreshDiag() {
@@ -566,7 +900,9 @@ $('btn-copy-errors')?.addEventListener('click', async () => {
 // 零改动即绿；无 count 字段的旧条目在 6 列输出里按 SW 同口径计 1。
 const ERROR_CSV_HEADER = 'word,source,detail,url,time';
 function csvCell(v) {
-  return '"' + String(v ?? '').replace(/"/g, '""') + '"';
+  let s = String(v ?? '');
+  if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
+  return '"' + s.replace(/"/g, '""') + '"';
 }
 function toErrorCsv(list) {
   const items = Array.isArray(list) ? list : [];
@@ -614,7 +950,13 @@ $('btn-export-csv')?.addEventListener('click', async () => {
 // 或 sendMessage reject 时，此前一律走成功文案=误报成功。修法=按 ok 分支：失败走 err 文案，成功文案
 // 「已清空纠错队列」与 4s 复位语义逐字节不动（r62 A1 confirm/A3 成功/A4 复位锁面零触碰）。
 $('btn-clear-errors')?.addEventListener('click', async () => {
-  if (!confirm('确定清空词典纠错队列？待审报错将全部移除，不可恢复。')) return;
+  const ok = await confirmDialog({
+    title: '清空纠错队列',
+    message: '确定清空词典纠错队列？待审报错将全部移除，不可恢复。',
+    confirmText: '清空',
+    danger: true,
+  });
+  if (!ok) return;
   let clearFailed = false;
   try {
     const res = await chrome.runtime.sendMessage({ type: 'CLEAR_DICT_ERROR_QUEUE' });
@@ -690,7 +1032,19 @@ async function loadStorageUsage() {
         fillEl.style.width = `${pct}%`;
         const vocabN = Array.isArray(snap && snap.vocab) ? snap.vocab.length : 0;
         const pdN = Number((snap && snap.pdCount) || 0);
-        detailEl.textContent = `生词本 ${vocabN} 词（约 ${approxKb(snap && snap.vocab)} KB） · 个人词库 ${pdN} 词 · 补卡约 ${approxKb(snap && snap.enrichedDict)} KB · 段译约 ${approxKb(snap && snap.rvParaCache)} KB`;
+        let idbNote = '';
+        try {
+          if (typeof navigator !== 'undefined' && navigator.storage && typeof navigator.storage.estimate === 'function') {
+            const est = await navigator.storage.estimate();
+            if (est && Number.isFinite(est.usage)) {
+              const idbDetail = est.usageDetails && Number.isFinite(est.usageDetails.indexedDB)
+                ? ` · IndexedDB ${(est.usageDetails.indexedDB / 1024).toFixed(1)} KB`
+                : ` · 源站总计 ${(est.usage / 1024).toFixed(1)} KB`;
+              idbNote = idbDetail;
+            }
+          }
+        } catch (_) {}
+        detailEl.textContent = `生词本 ${vocabN} 词（约 ${approxKb(snap && snap.vocab)} KB） · 个人词库 ${pdN} 词 · 补卡约 ${approxKb(snap && snap.enrichedDict)} KB · 段译约 ${approxKb(snap && snap.rvParaCache)} KB${idbNote}`;
         meter.hidden = false;
       } catch (_) {}
     }
@@ -699,26 +1053,37 @@ async function loadStorageUsage() {
   }
 }
 
-$('btn-export-json-backup')?.addEventListener('click', async () => {
+async function runExportBackup() {
   try {
     const list = await getVocab();
     downloadText(`生词本_备份_${stamp()}.json`, toJsonBackup(list), 'application/json;charset=utf-8');
     showDataMsg(`已导出 ${list.length} 条`, true);
+    return { ok: true, detail: `已导出 ${list.length} 条` };
   } catch (e) {
-    showDataMsg('导出失败：' + ((e && e.message) || e), false);
+    const msg = '导出失败：' + ((e && e.message) || e);
+    showDataMsg(msg, false);
+    return { ok: false, error: msg };
   }
-});
+}
+
+$('btn-export-json-backup')?.addEventListener('click', () => runExportBackup());
 
 $('btn-clear-vocab')?.addEventListener('click', async () => {
-  // 1.7 危险操作双重确认：第一次 confirm；第二次必须手动输入「清空」——取消或输错都不执行任何写入
-  if (!confirm('确定清空生词本？该操作不可撤销（建议先导出 JSON 备份）。')) return;
-  const answer = prompt('请输入「清空」以确认执行（输入其他内容或取消都不会执行）：');
-  if (answer !== '清空') { showDataMsg('已取消，未改动任何数据', true); return; }
+  const ok = await confirmDialog({
+    title: '清空生词本',
+    message: '该操作将清空全部生词与复习记录且不可撤销（建议先导出 JSON 备份）。请输入「清空」确认执行：',
+    confirmText: '确认清空',
+    danger: true,
+    requireText: '清空',
+    placeholder: '请输入「清空」',
+  });
+  if (!ok) { showDataMsg('已取消，未改动任何数据', true); return; }
   try {
     const cur = await getVocab();
     if (!Array.isArray(cur) || !cur.length) { showDataMsg('生词本已经是空的，无需清空', true); return; }
     await saveVocab([]);
-    alert(`已清空，原 ${cur.length} 条`);
+    showDataMsg(`已清空生词本（原 ${cur.length} 条）`, true);
+    showToast(`已清空生词本（原 ${cur.length} 条）`, { type: 'ok' });
     loadStorageUsage();
   } catch (e) {
     showDataMsg('清空失败：' + ((e && e.message) || e), false);
@@ -762,10 +1127,15 @@ async function loadParaCacheUsage() {
 }
 
 $('btn-clear-para-cache')?.addEventListener('click', async () => {
-  // 危险操作双重确认（与清空生词本同款交互）：confirm + 手动输入「清空」
-  if (!confirm('确定清空段译缓存？清空后重开文章会重新翻译（生词本与设置不受影响）。')) return;
-  const answer = prompt('请输入「清空」以确认执行（输入其他内容或取消都不会执行）：');
-  if (answer !== '清空') { showDataMsg('已取消，未改动任何数据', true); return; }
+  const ok = await confirmDialog({
+    title: '清空段译缓存',
+    message: '确定清空段译缓存？清空后重开文章会重新翻译（生词本与设置不受影响）。请输入「清空」确认：',
+    confirmText: '确认清空',
+    danger: true,
+    requireText: '清空',
+    placeholder: '请输入「清空」',
+  });
+  if (!ok) { showDataMsg('已取消，未改动任何数据', true); return; }
   try {
     const api = (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local) || null;
     if (!api || typeof api.remove !== 'function') { showDataMsg('当前环境不支持清理段译缓存', false); return; }
@@ -794,7 +1164,11 @@ $('btn-export-settings')?.addEventListener('click', async () => {
   try {
     const settings = await getSettings();
     const payload = { ...settings };
-    delete payload.llmApiKey; // 密钥绝不进导出文件
+    delete payload.llmApiKey;
+    delete payload.liveCapApiKey;
+    for (const secretKey of SECRET_SETTING_KEYS) {
+      delete payload[secretKey]; // 密钥/口令绝不进导出文件
+    }
     // JSON.stringify 放进 try：万一序列化失败（异常对象等）走 catch 提示，不动任何数据
     const body = JSON.stringify(
       {
@@ -849,8 +1223,12 @@ $('import-settings-file')?.addEventListener('change', async () => {
     showDataMsg(`不是本插件的设置备份（缺少 app: "${SETTINGS_BACKUP_APP}" 标识），未改动任何设置`, false);
     return;
   }
-  // 双重确认：导入会覆盖现有设置；生词本与复习进度不受影响（只写 settings 键）
-  if (!confirm('导入设置备份将覆盖当前设置（生词本与复习进度不受影响），API Key 不会被导入。确定继续？')) {
+  const okImport = await confirmDialog({
+    title: '导入设置备份',
+    message: '导入设置备份将覆盖当前设置（生词本与复习进度不受影响），API Key 不会被导入。确定继续？',
+    confirmText: '确认导入',
+  });
+  if (!okImport) {
     showDataMsg('已取消导入，未改动任何设置', true);
     return;
   }
@@ -859,8 +1237,24 @@ $('import-settings-file')?.addEventListener('change', async () => {
     // 只拷贝备份里「存在且合法」的键；llmApiKey 永不接受；__proto__/constructor 等不在白名单，天然被拒
     const patch = {};
     for (const key of Object.keys(DEFAULT_SETTINGS)) {
-      if (key === 'llmApiKey') continue;
-      if (Object.prototype.hasOwnProperty.call(data.settings, key)) patch[key] = data.settings[key];
+      if (key === 'llmApiKey' || key === 'liveCapApiKey' || SECRET_SETTING_KEYS.has(key)) continue;
+      if (!Object.prototype.hasOwnProperty.call(data.settings, key)) continue;
+      const defVal = DEFAULT_SETTINGS[key];
+      const inVal = data.settings[key];
+      if (typeof defVal === 'boolean' && typeof inVal !== 'boolean') continue;
+      if (typeof defVal === 'number' && (typeof inVal !== 'number' || !Number.isFinite(inVal))) continue;
+      if (typeof defVal === 'string' && typeof inVal !== 'string') continue;
+      if (Array.isArray(defVal) && !Array.isArray(inVal)) continue;
+      if (defVal && typeof defVal === 'object' && !Array.isArray(defVal)) {
+        if (!inVal || typeof inVal !== 'object' || Array.isArray(inVal)) continue;
+        const cleanNested = {};
+        for (const subKey of Object.keys(defVal)) {
+          if (typeof inVal[subKey] === typeof defVal[subKey]) cleanNested[subKey] = inVal[subKey];
+        }
+        patch[key] = cleanNested;
+        continue;
+      }
+      patch[key] = inVal;
     }
     const importedCount = Object.keys(patch).length;
     const merged = await saveSettings(patch); // 只写 sync settings + local secrets（secrets 原值回写，不引入新密钥）
@@ -868,6 +1262,7 @@ $('import-settings-file')?.addEventListener('change', async () => {
     const safePatch = toContentSettings(merged);
     const tabs = await chrome.tabs.query({});
     for (const tab of tabs) {
+      if (!isWebTab(tab)) continue;
       chrome.tabs.sendMessage(tab.id, { type: 'SETTINGS_UPDATED', settings: safePatch }).catch(() => {});
     }
     fill(await getSettings()); // 刷新表单回显（llmApiKey 输入框维持本机原值）
@@ -883,9 +1278,15 @@ $('import-settings-file')?.addEventListener('change', async () => {
 // 广播说明：toContentSettings 只认传入对象的字段，空补丁广播不出 content 相关键——
 // 这里直接用 DEFAULT_SETTINGS 过 toContentSettings，把默认 content 键发给所有已开页面。
 $('btn-reset-settings')?.addEventListener('click', async () => {
-  if (!confirm('确定恢复默认设置？翻译源、字号、学习偏好、Anki 牌组等全部回到默认值；本机模型 API Key 也会清除。生词本与复习进度不受影响。')) return;
-  const answer = prompt('请输入「重置」以确认执行（输入其他内容或取消都不会执行）：');
-  if (answer !== '重置') { showDataMsg('已取消，未改动任何设置', true); return; }
+  const okReset = await confirmDialog({
+    title: '恢复默认设置',
+    message: '翻译源、字号、学习偏好、Anki 牌组等全部回到默认值，本机模型 API Key 也会清除（生词本不受影响）。请输入「重置」确认：',
+    confirmText: '确认重置',
+    danger: true,
+    requireText: '重置',
+    placeholder: '请输入「重置」',
+  });
+  if (!okReset) { showDataMsg('已取消，未改动任何设置', true); return; }
   try {
     const prev = await getSettings();
     await chrome.storage.sync.remove('settings');
@@ -896,8 +1297,11 @@ $('btn-reset-settings')?.addEventListener('click', async () => {
     const safePatch = toContentSettings(DEFAULT_SETTINGS);
     const tabs = await chrome.tabs.query({});
     for (const tab of tabs) {
+      if (!isWebTab(tab)) continue;
       chrome.tabs.sendMessage(tab.id, { type: 'SETTINGS_UPDATED', settings: safePatch }).catch(() => {});
     }
+    // 同步刷新 SW 复习提醒闹钟与缓存
+    await chrome.runtime.sendMessage({ type: 'SYNC_REMINDER_ALARM' }).catch(() => {});
     // 之前开过「全网站开放」的话，顺路把动态注册也关掉（SW 端会写回 allSites:false 并注销全站脚本）
     if (prev.allSites) {
       await chrome.runtime.sendMessage({ type: 'SET_ALL_SITES', enabled: false }).catch(() => {});
@@ -917,6 +1321,9 @@ const COMMAND_ROWS = [
   { name: 'open-panel', desc: '打开生词本侧栏', fallback: 'Alt+V' },
   { name: 'review-mode', desc: '进入复习模式', fallback: 'Alt+R' },
   { name: 'para-toggle', desc: '开/关段落对照阅读', fallback: 'Alt+T' },
+  { name: 'toggle-livecap', desc: '开/关当前标签页实时取词字幕', fallback: '未设置' },
+  { name: 'toggle-reader', desc: '开/关当前页面纯净精读模式', fallback: '未设置' },
+  { name: 'speak-selection', desc: '朗读当前选中英文或气泡词', fallback: '未设置' },
 ];
 const SHORTCUTS_URL = 'chrome://extensions/shortcuts';
 
@@ -949,11 +1356,15 @@ function eventToShortcut(e) {
 function initShortcutCommands() {
   const listEl = $('cmd-list');
   const banner = $('cmd-unsupported');
+  const editTip = $('cmd-edit-tip');
+  const copyBtn = $('btn-copy-shortcuts-url');
+  const copyMsg = $('cmd-copy-msg');
   if (!listEl) return;
   const api = (typeof chrome !== 'undefined' && chrome.commands) || null;
-  const supported = !!(api && typeof api.getAll === 'function');
+  const canRead = !!(api && typeof api.getAll === 'function');
+  const supported = !!(canRead && typeof api.updateShortcut === 'function');
 
-  // 先按本地清单静态渲染 4 行（作用名 + 默认键兜底）；支持时再由 getAll 回填当前键/作用名
+  // 先按本地清单静态渲染 4 行（作用名 + 默认键兜底）；支持 getAll 时回填当前真实键位
   listEl.innerHTML = COMMAND_ROWS.map((c) => `
     <li class="cmd-row" data-name="${c.name}">
       <span class="cmd-desc">${c.desc}</span>
@@ -963,9 +1374,53 @@ function initShortcutCommands() {
       <span class="cmd-msg msg"></span>
     </li>`).join('');
 
+  const openShortcutsBtn = $('btn-open-shortcuts');
+  if (openShortcutsBtn) {
+    openShortcutsBtn.addEventListener('click', () => {
+      try {
+        if (chrome.tabs && typeof chrome.tabs.create === 'function') {
+          chrome.tabs.create({ url: SHORTCUTS_URL });
+          return;
+        }
+      } catch (_) {}
+      if (copyMsg) { copyMsg.textContent = `请在地址栏打开：${SHORTCUTS_URL}`; copyMsg.className = 'msg'; }
+    });
+  }
+
+  if (copyBtn) {
+    copyBtn.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(SHORTCUTS_URL);
+        if (copyMsg) { copyMsg.textContent = '已复制，粘贴到地址栏即可打开'; copyMsg.className = 'msg ok'; }
+      } catch (_) {
+        if (copyMsg) { copyMsg.textContent = `请手动复制：${SHORTCUTS_URL}`; copyMsg.className = 'msg'; }
+      }
+    });
+  }
+
+  async function refreshRows() {
+    if (!canRead) return;
+    try {
+      const list = await api.getAll();
+      if (!Array.isArray(list)) return;
+      const byName = new Map(list.filter((c) => c && c.name).map((c) => [c.name, c]));
+      for (const c of COMMAND_ROWS) {
+        const row = listEl.querySelector(`li[data-name="${c.name}"]`);
+        const remote = byName.get(c.name);
+        if (!row) continue;
+        if (remote && remote.shortcut) row.querySelector('.cmd-key').textContent = remote.shortcut;
+        else row.querySelector('.cmd-key').textContent = remote && 'shortcut' in remote ? '未设置' : c.fallback;
+        if (remote && remote.description) row.querySelector('.cmd-desc').textContent = remote.description;
+      }
+    } catch (_) { /* getAll 失败保持兜底显示，不报错 */ }
+  }
+
+  if (canRead) refreshRows();
+
   if (!supported) {
     if (banner) banner.hidden = false;
-    return; // 不监听、不调用，绝不报错
+    if (editTip) editTip.hidden = true;
+    return; // Chrome MV3 仅支持 chrome://extensions/shortcuts 改绑，不绑定无效编辑事件
   }
 
   let capturing = null; // {name, row, btn}
@@ -1008,22 +1463,6 @@ function initShortcutCommands() {
         else resolve();
       } catch (e) { reject(e); }
     });
-  }
-
-  async function refreshRows() {
-    try {
-      const list = await api.getAll();
-      if (!Array.isArray(list)) return;
-      const byName = new Map(list.filter((c) => c && c.name).map((c) => [c.name, c]));
-      for (const c of COMMAND_ROWS) {
-        const row = listEl.querySelector(`li[data-name="${c.name}"]`);
-        const remote = byName.get(c.name);
-        if (!row) continue;
-        if (remote && remote.shortcut) row.querySelector('.cmd-key').textContent = remote.shortcut;
-        else row.querySelector('.cmd-key').textContent = remote && 'shortcut' in remote ? '未设置' : c.fallback;
-        if (remote && remote.description) row.querySelector('.cmd-desc').textContent = remote.description;
-      }
-    } catch (_) { /* getAll 失败保持兜底显示，不报错 */ }
   }
 
   async function applyShortcut(name, shortcut, row) {
@@ -1094,22 +1533,32 @@ function fmtSiteDate(ts) {
   return Number.isFinite(d.getTime()) ? `${d.getMonth() + 1}月${d.getDate()}日` : '';
 }
 
-function renderUserSites(list) {
+function renderUserSites(list, disabledList = []) {
   const box = $('mysite-list');
   if (!box) return;
   const items = (Array.isArray(list) ? list : []).filter((s) => s && s.origin);
-  // 属性上下文额外转义双引号（esc 只覆盖 & < >；先 esc 再替引号，&quot; 不会被二次转义）
+  const disabled = (Array.isArray(disabledList) ? disabledList : []).filter((x) => typeof x === 'string' && x);
   const escAttr = (s) => esc(s).replace(/"/g, '&quot;');
-  box.innerHTML = items.length
-    ? items.map((s) => `
+  const rows = [];
+  for (const s of items) {
+    rows.push(`
       <li class="site-row">
         <code class="site-origin">${esc(s.origin)}</code>
-        <span class="site-date">${s.ts ? fmtSiteDate(s.ts) + ' 启用' : ''}</span>
+        <span class="site-date">${s.ts ? fmtSiteDate(s.ts) + ' 启用' : '已启用'}</span>
         <button type="button" class="btn" data-origin="${escAttr(s.origin)}">移除</button>
-      </li>`).join('')
-    // R150 文案口感：引号家族统一「」（同卡 HTML tip 用「在本站启用取词」，JS 空态此前用『』——
-    // r33 A2 includes 子串断言不受引号影响，零锁面破坏）
-    : '<li class="site-empty">还没有手动启用的站点——在白名单外的网页右键选「在本站启用取词」后出现在这里</li>';
+      </li>`);
+  }
+  for (const origin of disabled) {
+    rows.push(`
+      <li class="site-row">
+        <code class="site-origin">${esc(origin)}</code>
+        <span class="site-date">已暂停</span>
+        <button type="button" class="btn" data-resume-origin="${escAttr(origin)}">恢复启用</button>
+      </li>`);
+  }
+  box.innerHTML = rows.length
+    ? rows.join('')
+    : '<li class="site-empty">还没有手动启用的站点——在白名单外的网页点工具栏弹窗「在本站启用」或右键「在本站启用取词」后出现在这里</li>';
 }
 
 function showSiteMsg(text, ok) {
@@ -1126,24 +1575,47 @@ async function loadUserSites() {
   try {
     const res = await chrome.runtime.sendMessage({ type: 'GET_USER_SITES' });
     if (!res || !res.ok) throw new Error((res && res.error) || 'empty');
-    renderUserSites(res.list);
+    renderUserSites(res.list, res.disabled);
   } catch (_) {
     box.innerHTML = '<li class="site-fail">读取失败：扩展刚重载？刷新本页后重试</li>';
   }
 }
 
 $('mysite-list')?.addEventListener('click', async (e) => {
+  const resumeBtn = e.target.closest('button[data-resume-origin]');
+  if (resumeBtn && !resumeBtn.disabled) {
+    const origin = resumeBtn.dataset.resumeOrigin || '';
+    resumeBtn.disabled = true;
+    try {
+      const res = await chrome.runtime.sendMessage({ type: 'SET_SITE_DISABLED', origin, disabled: false });
+      if (!res || !res.ok) throw new Error((res && res.error) || '恢复失败');
+      showSiteMsg(`已恢复 ${origin} 取词`, true);
+      loadUserSites();
+    } catch (err) {
+      resumeBtn.disabled = false;
+      showSiteMsg('恢复失败：' + ((err && err.message) || err), false);
+    }
+    return;
+  }
   const btn = e.target.closest('button[data-origin]');
-  if (!btn) return;
+  if (!btn || btn.disabled) return;
   const origin = btn.dataset.origin || '';
-  if (!confirm(`停用 ${origin} 的取词并从列表移除？`)) return;
+  const okRm = await confirmDialog({
+    title: '移除站点授权',
+    message: `停用 ${origin} 的取词并从列表移除？`,
+    confirmText: '移除',
+    danger: true,
+  });
+  if (!okRm) return;
+  btn.disabled = true;
   try {
     const res = await chrome.runtime.sendMessage({ type: 'REMOVE_USER_SITE', origin });
     if (!res || !res.ok) throw new Error((res && res.error) || '移除失败');
     // removed=false：站点已不在清单（SW 端不视为错误），提示后照常用返回清单刷新
     showSiteMsg(res.removed ? `已停用 ${origin}` : '该站点已不在列表', !!res.removed);
-    renderUserSites(res.list);
+    loadUserSites();
   } catch (err) {
+    btn.disabled = false;
     showSiteMsg('移除失败：' + ((err && err.message) || err), false);
   }
 });
@@ -1155,4 +1627,89 @@ loadUserSites();
 // getSettings 双 await 直传）此前直达模块顶层产生 unhandled rejection；收编后降级语义不变——
 // 表单静默保持 HTML 默认态不误报，settings 后续落盘时由 r76 onChanged checkbox 回显链自愈。
 // 同款网先例：sidepanel.js 启动 getSettings 链（R49）/启动 refresh 链（R115）。
-getSettings().then(fill).catch(() => {});
+getSettings().then((s) => { fill(s); settingsHydrated = true; }).catch(() => { settingsHydrated = true; });
+
+// —— 加密云同步控制 ——
+function syncHostOriginsFor(patch) {
+  const t = patch && patch.syncType;
+  if (t === 'gist') return ['https://api.github.com/*'];
+  if (t === 'notion') return ['https://api.notion.com/*'];
+  if (t === 'readwise') return ['https://readwise.io/*'];
+  if (t === 'webdav' && patch.syncConfig && patch.syncConfig.url) {
+    try {
+      const u = new URL(patch.syncConfig.url);
+      if (u.protocol === 'https:' || u.protocol === 'http:') return [`${u.origin}/*`];
+    } catch (_) {}
+  }
+  return [];
+}
+
+async function runSyncAction(actionType, label) {
+  const msg = $('sync-msg');
+  const patch = collect();
+  if (!patch.syncType) {
+    if (msg) { msg.textContent = '请先选择同步方式'; msg.className = 'msg err'; }
+    return;
+  }
+  const origins = syncHostOriginsFor(patch);
+  if (origins.length && typeof chrome !== 'undefined' && chrome.permissions?.request) {
+    try { await chrome.permissions.request({ origins }); } catch (_) {}
+  }
+  await commitSettings({ auto: true });
+  if (msg) { msg.textContent = `${label}…`; msg.className = 'msg'; }
+  try {
+    const res = await chrome.runtime.sendMessage({ type: actionType });
+    if (!res || !res.ok) throw new Error((res && res.error) || `${label}失败`);
+    const summary = actionType === 'SYNC_TEST'
+      ? '连接验证通过'
+      : actionType === 'SYNC_PUSH'
+        ? `已上传 ${res.pushed ?? res.count ?? ''} 条`.trim()
+        : `已拉取合并（新增 ${res.added ?? res.imported ?? 0} · 更新 ${res.updated ?? res.merged ?? 0}）`;
+    if (msg) { msg.textContent = summary; msg.className = 'msg ok'; }
+    showToast(summary, { type: 'ok' });
+    loadStorageUsage();
+  } catch (e) {
+    const errText = `${label}失败：` + ((e && e.message) || e);
+    if (msg) { msg.textContent = errText; msg.className = 'msg err'; }
+    showToast(errText, { type: 'err' });
+  }
+}
+
+$('btn-sync-test')?.addEventListener('click', () => runSyncAction('SYNC_TEST', '测试连接'));
+$('btn-sync-push')?.addEventListener('click', () => runSyncAction('SYNC_PUSH', '上传'));
+$('btn-sync-pull')?.addEventListener('click', () => runSyncAction('SYNC_PULL', '拉取合并'));
+
+// —— 4 步健康向导 & 卡片搜索折叠 ——
+const onboardHost = $('sec-onboard');
+if (onboardHost) {
+  initOnboardingWizard({
+    containerEl: onboardHost,
+    getState: collect,
+    testActions: {
+      testLlm: runTestLlm,
+      testLivecap: runTestLivecap,
+      testAnki: runTestAnki,
+      exportBackup: runExportBackup,
+    },
+    onRequestAllSites: () => chrome.permissions?.request?.({ origins: ['http://*/*', 'https://*/*'] }),
+    onRequestTwitch: () => chrome.permissions?.request?.({ origins: ['https://www.twitch.tv/*', 'https://twitch.tv/*'] }),
+  }).catch(() => {});
+}
+
+const optSearchEl = $('options-search');
+if (optSearchEl) {
+  optionsFilterCtrl = initOptionsFilter({
+    searchInputEl: optSearchEl,
+    cardsSelector: '.card',
+    storageKey: 'optionsCardCollapseV1',
+    defaultCollapsedIds: DEFAULT_COLLAPSED_CARDS,
+  });
+}
+
+let advancedExpanded = false;
+$('btn-toggle-advanced')?.addEventListener('click', () => {
+  advancedExpanded = !advancedExpanded;
+  if (optionsFilterCtrl) optionsFilterCtrl.setAllAdvancedCollapsed(!advancedExpanded);
+  const btn = $('btn-toggle-advanced');
+  if (btn) btn.textContent = advancedExpanded ? '收起高级项 ▴' : '展开高级项 ▾';
+});

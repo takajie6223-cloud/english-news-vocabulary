@@ -3,213 +3,29 @@
 <head>
   <meta charset="UTF-8" />
   <title>新闻取词生词本</title>
-  <style>
-    :root {
-      --bg: #fafaf8;
-      --card: #ffffff;
-      --ink: #1a1a18;
-      --sub: #5c5c56;
-      --muted: #8a8a82;
-      --line: #e6e6e0;
-      --soft: #f3f3ee;
-      --accent: #fa6400;
-    }
-    * { box-sizing: border-box; }
-    .hidden { display: none !important; } /* 1.6 R4：最近收藏区块默认隐藏（读出数据后再显示） */
-    body {
-      margin: 0;
-      width: 300px;
-      font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif;
-      background: var(--bg);
-      color: var(--ink);
-      font-size: 13px;
-    }
-    .box { padding: 14px; }
-    h1 {
-      margin: 0 0 2px;
-      font-size: 15px;
-      display: flex;
-      align-items: center;
-      gap: 6px;
-    }
-    .logo { color: var(--accent); }
-    .sub { margin: 0 0 12px; color: var(--muted); font-size: 11px; }
-    .stats {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 6px;
-      margin-bottom: 12px;
-    }
-    .stat {
-      background: var(--card);
-      border: 1px solid var(--line);
-      border-radius: 10px;
-      padding: 8px;
-      text-align: center;
-    }
-    .stat b { display: block; font-size: 16px; }
-    .stat span { color: var(--muted); font-size: 11px; }
-    /* 1.7：stats 三卡下的小字行（连续天数 · 毕业词） */
-    .streak-line { margin: -6px 0 12px; color: var(--muted); font-size: 11px; }
-    /* R11：页内生词荧光开关（与 options 同一设置键 pageHighlight，saveSettings + 广播同链路） */
-    .check-line {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      margin: 0 0 12px;
-      color: var(--sub);
-      font-size: 12px;
-      cursor: pointer;
-      user-select: none;
-    }
-    .check-line input { margin: 0; cursor: pointer; }
-    .check-line:hover { color: var(--ink); }
-    .row { display: flex; flex-direction: column; gap: 6px; }
-    button {
-      border: 1px solid var(--line);
-      background: var(--card);
-      border-radius: 8px;
-      padding: 8px 10px;
-      cursor: pointer;
-      font-size: 12px;
-      color: var(--ink);
-      text-align: left;
-    }
-    button:hover { background: var(--soft); }
-    button.primary {
-      background: var(--accent);
-      border-color: var(--accent);
-      color: #fff;
-      text-align: center;
-      font-weight: 600;
-    }
-    .hint {
-      margin-top: 12px;
-      color: var(--muted);
-      font-size: 11px;
-      line-height: 1.5;
-    }
-    /* 1.6 R4：最近收藏 5 条 + 复习按钮禁用态 */
-    .recent { margin-bottom: 12px; }
-    .recent-title { margin: 0 0 4px; color: var(--muted); font-size: 11px; font-weight: 600; }
-    .recent-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
-    .recent-list li {
-      display: flex;
-      justify-content: space-between;
-      gap: 8px;
-      align-items: baseline;
-      padding: 6px 8px;
-      border: 1px solid var(--line);
-      border-radius: 8px;
-      background: var(--card);
-      font-size: 12px;
-      cursor: pointer;
-    }
-    .recent-list li:hover { background: var(--soft); }
-    .recent-list .w { font-weight: 700; font-family: Georgia, serif; white-space: nowrap; }
-    .recent-list .m { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .recent-list li.recent-empty { border: none; background: none; cursor: default; padding: 4px 0; color: var(--muted); font-size: 11px; }
-    /* R27：最近查词区复用 .recent/.recent-list 版式，只补三处——
-       ① 标题行 flex 化让「清空」小按钮靠右（只加在 .with-clear 上，不影响「最近收藏」单文本标题）；
-       ② 「清空」是无边框小文字按钮（hover 变强调橙，与整体克制风格一致）；
-       ③ 历史行只有词一列（无释义列），限宽省略防止超长词撑破 300px 弹窗 */
-    .recent-title.with-clear { display: flex; align-items: baseline; }
-    .recent-clear {
-      margin-left: auto;
-      padding: 0 2px;
-      border: none;
-      background: none;
-      color: var(--muted);
-      font-size: 11px;
-      font-weight: 400;
-      text-align: right;
-      cursor: pointer;
-    }
-    .recent-clear:hover { background: none; color: var(--accent); }
-    #recent-lookup-list .w { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-    button:disabled { opacity: .55; cursor: default; }
-    button:disabled:hover { background: var(--card); }
-    /* R13：popup 快速查词框（顶部输入 + 回车/按钮触发 LOOKUP + ★ 一键收藏） */
-    .ql-box { margin: 0 0 12px; }
-    .ql-search { display: flex; gap: 6px; }
-    .ql-search input {
-      flex: 1;
-      min-width: 0;
-      border: 1px solid var(--line);
-      border-radius: 8px;
-      padding: 7px 10px;
-      font-size: 12px;
-      font-family: inherit;
-      color: var(--ink);
-      background: var(--card);
-      outline: none;
-    }
-    .ql-search input:focus { border-color: var(--accent); }
-    .ql-search input::placeholder { color: var(--muted); }
-    .ql-search button {
-      flex: none;
-      text-align: center;
-      padding: 7px 12px;
-      font-weight: 600;
-    }
-    .ql-result {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      margin-top: 6px;
-      padding: 8px 10px;
-      background: var(--card);
-      border: 1px solid var(--line);
-      border-radius: 8px;
-    }
-    .ql-main { flex: 1; min-width: 0; }
-    .ql-line1 { display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; }
-    .ql-word { font-weight: 700; font-size: 15px; font-family: Georgia, serif; }
-    .ql-pr { color: var(--muted); font-size: 11px; }
-    .ql-meaning { margin-top: 2px; font-size: 12px; line-height: 1.45; color: var(--ink); overflow-wrap: anywhere; }
-    .ql-src { color: var(--muted); font-size: 10px; margin-left: 6px; white-space: nowrap; }
-    .ql-save {
-      flex: none;
-      min-width: 26px;
-      height: 26px;
-      padding: 0 8px;
-      text-align: center;
-      border-radius: 8px;
-      font-size: 13px;
-      line-height: 1;
-      white-space: nowrap;
-    }
-    button.ql-save.ql-saved,
-    button.ql-save.ql-saved:hover {
-      color: var(--accent);
-      border-color: var(--accent);
-      background: #fff3e8; /* 强调橙的浅底，✓ 已收藏态 */
-    }
-    .ql-error { margin: 6px 0 0; color: var(--accent); font-size: 11px; line-height: 1.4; }
-    /* R64：popup 义项选择器（门槛与气泡同款：本地词典多义词条 senses>1 点 ★ 先选义项再收藏）。
-       行版式对齐 .recent-list 的紧凑行（12px 字号 + 1.45 行高 + 4px 间距），hover 高亮沿用
-       全局 button:hover 的 --soft 底色，颜色全部走 popup 现有变量（不引入新依赖）；首行
-       「用默认释义收藏」用 --sub 弱化为次级动作，义项行保持 --ink 主文本色。 */
-    .ql-picker { margin: 6px 0 0; display: flex; flex-direction: column; gap: 4px; }
-    .ql-picker .ql-pick-row {
-      width: 100%;
-      padding: 5px 8px;
-      font-size: 12px;
-      line-height: 1.45;
-      text-align: left;
-      overflow-wrap: anywhere;
-    }
-    .ql-picker .ql-pick-default { color: var(--sub); }
-  </style>
+  <link rel="stylesheet" href="popup.css" />
 </head>
 <body>
   <div class="box">
-    <h1><span class="logo">★</span> 新闻取词生词本</h1>
-    <p class="sub">双击查词 · Alt+S 收藏 · Alt+V 侧栏</p>
-    <!-- R13：快速查词框——输入单词回车/点按钮发 LOOKUP，★ 一键收藏（SAVE_WORD），不选中句子场景 -->
+    <div class="hd-row">
+      <h1><span class="logo">★</span> 新闻取词生词本</h1>
+      <span class="hd-keys">Alt+V 侧栏 · Alt+R 复习</span>
+    </div>
+
+    <!-- 当前站点一键启用/停用状态条 -->
+    <div class="site-bar hidden" id="site-bar">
+      <div class="site-meta">
+        <span class="site-dot" id="site-dot"></span>
+        <span class="site-host" id="site-host"></span>
+        <span class="site-tag" id="site-tag"></span>
+      </div>
+      <button type="button" class="site-btn" id="btn-site-toggle">在本站启用</button>
+    </div>
+
+    <!-- 快速查词框：查词 + 美/英发音 + 义项选择收藏 -->
     <div class="ql-box" id="ql-box">
       <div class="ql-search">
-        <input type="text" id="ql-input" placeholder="输入单词快速查词…" spellcheck="false" autocomplete="off" />
+        <input type="text" id="ql-input" placeholder="输入英文单词快速查词…" spellcheck="false" autocomplete="off" />
         <button class="primary" id="ql-btn" type="button">查词</button>
       </div>
       <div class="ql-result hidden" id="ql-result">
@@ -217,55 +33,59 @@
           <div class="ql-line1">
             <span class="ql-word" id="ql-word"></span>
             <span class="ql-pr" id="ql-pr"></span>
+            <span class="ql-tts-group">
+              <button type="button" class="ql-tts" id="ql-speak-us" title="美音朗读" aria-label="美音朗读">美🔊</button>
+              <button type="button" class="ql-tts" id="ql-speak-uk" title="英音朗读" aria-label="英音朗读">英🔊</button>
+            </span>
           </div>
           <div class="ql-meaning"><span id="ql-meaning-text"></span><span class="ql-src" id="ql-src"></span></div>
-          <!-- R64：popup 义项选择器容器——本地词典多义词条（senses>1 且未收藏）点 ★ 展开，选中即存；
-               首行「用默认释义收藏」走旧路径（不带 forceMeaning，旧行为逐字节保持），其余义项行
-               forceMeaning:true（SW upsertWord 无条件覆盖释义）。新查询/复位由 popup.js resetSaveState
-               清空本容器，不残留上一词的义项列表。 -->
           <div class="ql-picker hidden" id="ql-picker"></div>
         </div>
         <button class="ql-save" id="ql-save" type="button" title="收藏进生词本">★</button>
       </div>
       <p class="ql-error hidden" id="ql-error"></p>
     </div>
+
     <div class="stats">
       <div class="stat"><b id="total">0</b><span>全部</span></div>
       <div class="stat"><b id="due">0</b><span>待复习</span></div>
       <div class="stat"><b id="today">0</b><span>今日</span></div>
     </div>
-    <!-- 1.7：连续学习天数与毕业词数（读出数据后显示） -->
     <p class="streak-line hidden" id="streak-line"></p>
-    <!-- R19：今日阅读分钟行（rvReadStats 当日各站合计 → 取整分钟；无当日数据/读取失败整行移除不占位） -->
     <p class="streak-line hidden" id="read-line"></p>
-    <!-- R11：页内生词荧光开关直接放 popup（读写 settings.pageHighlight，走 saveSettings + SETTINGS_UPDATED 广播，与 options 同链路） -->
-    <label class="check-line"><input type="checkbox" id="opt-page-highlight" /><span>页内生词荧光</span></label>
-    <label class="check-line" style="margin-top:-4px;"><input type="checkbox" id="opt-show-dock" checked /><span>显示页面底部悬浮栏</span></label>
-    <!-- 1.6 R4：最近收藏 5 条（点击打开侧栏） -->
+
+    <!-- 4 个高频核心动作（2×2 紧凑网格） -->
+    <div class="action-grid">
+      <button class="primary" id="btn-panel" type="button">打开生词本</button>
+      <button id="btn-review" type="button">开始复习</button>
+      <button id="btn-livecap" type="button">🎙 实时字幕</button>
+      <button id="btn-companion" type="button">✨ AI 伴读</button>
+    </div>
+    <p class="ql-error hidden" id="livecap-err" role="alert"></p>
+
+    <div class="toggle-row">
+      <label class="check-line"><input type="checkbox" id="opt-page-highlight" /><span>页内生词荧光</span></label>
+      <label class="check-line"><input type="checkbox" id="opt-show-dock" checked /><span>页面悬浮栏</span></label>
+    </div>
+
+    <!-- 最近查词（紧凑横排 chip） -->
+    <div class="recent hidden" id="recent-lookup">
+      <p class="recent-title with-clear">最近查词<button type="button" class="recent-clear" id="recent-lookup-clear" title="清空查词历史">清空</button></p>
+      <ul id="recent-lookup-list" class="recent-list recent-chips"></ul>
+    </div>
+
+    <!-- 最近收藏 -->
     <div class="recent hidden" id="recent">
       <p class="recent-title">最近收藏</p>
       <ul id="recent-list" class="recent-list"></ul>
     </div>
-    <!-- R27 v1.27.0：最近查词 5 条（默认读 chrome.storage.session['rvLookupHistory']，SW 在 LOOKUP 成功后写入，
-         最新在前 / 去重 / 上限 20；popup 只读展示前 5 条，点击一条回填快速查词框并自动触发查询）。
-         R38：settings.lookupHistoryPersist 开启后数据源切到 storage.local['rvLookupHistoryLocal']
-         （SW 同步镜像写的持久队列，跨会话保留），「清空」随之双清 local+session；默认关闭时
-         session 现状路径不变。版面放在「最近收藏」之后：两者同为"最近"列表，聚在一起并复用同一套 .recent 版式；
-         不打乱上方 查词框→统计→荧光开关 的既有动线，也不把下方操作按钮区挤下去。
-         空态整区隐藏（连区头都不出现，与最近收藏的空态文案刻意区分，取舍见 popup.js loadRecentLookups）。 -->
-    <div class="recent hidden" id="recent-lookup">
-      <p class="recent-title with-clear">最近查词<button type="button" class="recent-clear" id="recent-lookup-clear" title="清空查词历史">清空</button></p>
-      <ul id="recent-lookup-list" class="recent-list"></ul>
+
+    <!-- 底部紧凑工具栏 -->
+    <div class="util-row">
+      <button id="btn-pdf" type="button" title="PDF 阅读器（双击取词）">PDF 阅读</button>
+      <button id="btn-epub" type="button" title="ePub 阅读器（双击取词）">ePub 阅读</button>
+      <button id="btn-options" type="button" title="打开设置">⚙ 设置</button>
     </div>
-    <div class="row">
-      <button class="primary" id="btn-panel">打开生词本侧栏</button>
-      <button id="btn-review">开始复习</button>
-      <button id="btn-pdf">PDF 阅读器（双击取词）</button>
-      <button id="btn-epub">ePub 阅读器（双击取词）</button>
-      <button id="btn-options">设置</button>
-    </div>
-    <p class="hint">在文章页双击英文单词即可弹出释义，点 ★ 收藏进生词本。本地 PDF/ePub 也可直接拖进对应阅读器页面。</p>
-    <!-- R11：版本与离线词典规模（版本取 manifest，词典条数取 src/data/_versions.json，读不到就只显示版本） -->
     <p class="hint" id="ver-line"></p>
   </div>
   <script type="module" src="popup.js"></script>

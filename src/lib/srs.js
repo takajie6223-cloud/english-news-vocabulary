@@ -1,8 +1,8 @@
-// 简化间隔重复：stage 0..4 → 1 / 2 / 4 / 7 / 15 天
-// R14 FSRS-lite：引入 ease 因子（默认 2.5），间隔 = 阶段基准 × (ease / 2.5)。
-// 评分微调 ease：again −0.20 / hard −0.10 / good ±0 / easy +0.10，夹取 [1.3, 3.0]。
-// 记不牢的词间隔自动缩短、记得牢的自动拉长；ease=2.5 时与 1.12 旧行为逐字节一致，
-// 旧数据无 ease 字段按 2.5 兼容（stage/毕业机制不变）。
+// FSRS-5 间隔重复引擎（并保持 stage 0..4 / ease / graduated / stageDistribution 向下兼容）
+// - 存储字段：stability (天), difficulty [1..10], fsrsState (0=New,1=Learning,2=Review,3=Relearning),
+//             desiredRetention (默认 0.90), lastReviewAt, dueAt, plus 衍生 stage/ease/graduated/gradeHistory
+// - 旧数据（仅含 stage/ease/reviews/lapses）通过 backfillFsrs() 确定性补全 S/D，零破坏迁移
+
 const INTERVALS_MS = [
   1 * 24 * 3600 * 1000,
   2 * 24 * 3600 * 1000,
@@ -11,32 +11,52 @@ const INTERVALS_MS = [
   15 * 24 * 3600 * 1000,
 ];
 
+const DAY_MS = 24 * 3600 * 1000;
 export const DEFAULT_EASE = 2.5;
+export const DEFAULT_RETENTION = 0.90;
 const EASE_MIN = 1.3;
 const EASE_MAX = 3.0;
 const EASE_DELTA = { again: -0.2, hard: -0.1, good: 0, easy: 0.1 };
 export const GRADE_HISTORY_MAX = 200; // R15：单词条评分历史上限（超出丢最旧）
 const GRADES = ['again', 'hard', 'good', 'easy'];
+const GRADE_NUM = { again: 1, hard: 2, good: 3, easy: 4 };
+
+// FSRS-5 默认 19 参数权重向量
+const FSRS_W = [
+  0.40255, 1.18385, 3.173, 15.69105, 7.1949,
+  0.5345, 1.4604, 0.0046, 1.54575, 0.1192,
+  1.01925, 1.9395, 0.11, 0.29605, 2.2698,
+  0.2315, 2.9898, 0.51655, 0.6621,
+];
+const FSRS_DECAY = -0.5;
+const FSRS_FACTOR = Math.pow(0.9, 1 / FSRS_DECAY) - 1; // 19 / 81
 
 function clampEase(e) {
-  // 两位小数舍入：防 0.2 步进的浮点漂移（2.3-0.2=2.0999…→2.1），ease 演进确定可断言
   return Math.round(Math.min(EASE_MAX, Math.max(EASE_MIN, e)) * 100) / 100;
+}
+
+function clampDifficulty(d) {
+  const v = Number(d);
+  if (!Number.isFinite(v)) return 5.0;
+  return Math.round(Math.min(10, Math.max(1, v)) * 1000) / 1000;
+}
+
+function clampStability(s) {
+  const v = Number(s);
+  if (!Number.isFinite(v) || v <= 0) return 0.4;
+  return Math.round(Math.min(36500, Math.max(0.1, v)) * 1000) / 1000;
+}
+
+export function clampRetention(r) {
+  const v = Number(r);
+  if (!Number.isFinite(v) || v <= 0) return DEFAULT_RETENTION;
+  return Math.min(0.97, Math.max(0.70, v));
 }
 
 /** 词条当前 ease（旧数据无字段按 2.5 兼容）。 */
 export function easeOf(item) {
   const e = Number(item && item.ease);
   return Number.isFinite(e) && e > 0 ? e : DEFAULT_EASE;
-}
-
-export function nextDue(stage, now = Date.now(), ease = DEFAULT_EASE, scale = 1) {
-  const s = Math.max(0, Math.min(stage, INTERVALS_MS.length - 1));
-  const f = (clampEase(Number(ease) || DEFAULT_EASE) / DEFAULT_EASE) * clampScale(scale);
-  // 整日量化：间隔 = 基准天数 × ease 缩放后取整日（至少 1 天）。ease=2.5 且 scale=1 时与
-  // 旧版 now + INTERVALS_MS[s] 逐字节一致；预览（previewInterval）与落账共用同一
-  // 量化口径，保证「预览天数 × 1天 === dueAt − lastReviewAt」恒成立。
-  const days = Math.max(1, Math.round((INTERVALS_MS[s] * f) / DAY_MS));
-  return now + days * DAY_MS;
 }
 
 /** R17：用户间隔倍率（0.5–2.0，缺省 1 = 原速；非法值钳回该区间）。 */
@@ -46,24 +66,182 @@ export function clampScale(scale) {
   return Math.min(2, Math.max(0.5, v));
 }
 
+function initDifficulty(g) {
+  return clampDifficulty(FSRS_W[4] - Math.exp(FSRS_W[5] * (g - 1)) + 1);
+}
+
+function initStability(g) {
+  return clampStability(FSRS_W[Math.max(0, Math.min(3, g - 1))]);
+}
+
+/** FSRS-5 遗忘曲线：在经过 elapsedDays 天后，稳定性为 stability 的记忆保留概率 R ∈ (0, 1]。 */
+export function forgettingCurve(elapsedDays, stability) {
+  const t = Math.max(0, Number(elapsedDays) || 0);
+  const s = Math.max(0.1, Number(stability) || 0.4);
+  return Math.pow(1 + (FSRS_FACTOR * t) / s, FSRS_DECAY);
+}
+
+/** 计算指定词条在 now 时刻的当前记忆保留率 R（0..1）；从未学过返回 null。 */
+export function computeRetrievability(item, now = Date.now()) {
+  if (!item || typeof item !== 'object') return null;
+  const reviews = Number(item.reviews) || 0;
+  if (reviews === 0 && !(Number(item.stability) > 0)) return null;
+  const bf = backfillFsrs(item);
+  const last = Number(item.lastReviewAt || item.updatedAt || item.createdAt) || now;
+  const elapsedDays = Math.max(0, (now - last) / DAY_MS);
+  return Math.round(forgettingCurve(elapsedDays, bf.stability) * 1000) / 1000;
+}
+
+/** 把任意历史词条（可能无 FSRS 字段）确定性映射为 FSRS-5 初始状态 { stability, difficulty, fsrsState }。 */
+export function backfillFsrs(item) {
+  if (!item || typeof item !== 'object') {
+    return { stability: 0, difficulty: 5.0, fsrsState: 0 };
+  }
+  const hasS = Number.isFinite(Number(item.stability)) && Number(item.stability) > 0;
+  const hasD = Number.isFinite(Number(item.difficulty)) && Number(item.difficulty) >= 1;
+  const hasState = Number.isInteger(Number(item.fsrsState)) && Number(item.fsrsState) >= 0 && Number(item.fsrsState) <= 3;
+  if (hasS && hasD && hasState) {
+    return {
+      stability: clampStability(item.stability),
+      difficulty: clampDifficulty(item.difficulty),
+      fsrsState: Number(item.fsrsState),
+    };
+  }
+  const reviews = Number(item.reviews) || 0;
+  const lapses = Number(item.lapses) || 0;
+  const stage = Math.max(0, Math.min(Number(item.stage) || 0, INTERVALS_MS.length - 1));
+  const ease = clampEase(easeOf(item));
+  const graduated = item.graduated === true;
+
+  if (reviews === 0 && !graduated && stage === 0 && !item.lastReviewAt) {
+    return { stability: 0, difficulty: 5.0, fsrsState: 0 };
+  }
+
+  // 根据旧 stage/ease 推算稳定度（天数）
+  const baseDays = graduated ? 30 : INTERVALS_MS[stage] / DAY_MS;
+  const stability = clampStability(baseDays * (ease / DEFAULT_EASE));
+  // ease [1.3, 3.0] 反向映射 difficulty [9.0, 2.0] + lapses 轻微惩罚
+  const rawD = 9.0 - ((ease - EASE_MIN) / (EASE_MAX - EASE_MIN)) * 7.0 + Math.min(1.5, lapses * 0.25);
+  const difficulty = clampDifficulty(rawD);
+  const fsrsState = (stage === 0 && lapses > 0) ? 3 : 2;
+  return { stability, difficulty, fsrsState };
+}
+
+function nextDifficulty(d, g) {
+  const delta = -FSRS_W[6] * (g - 3);
+  const dNext = d + (delta * (10 - d)) / 9;
+  const d0Easy = initDifficulty(4);
+  return clampDifficulty(FSRS_W[7] * d0Easy + (1 - FSRS_W[7]) * dNext);
+}
+
+function nextRecallStability(d, s, r, g) {
+  const hardPenalty = g === 2 ? FSRS_W[15] : 1;
+  const easyBonus = g === 4 ? FSRS_W[16] : 1;
+  const mult =
+    Math.exp(FSRS_W[8]) *
+    (11 - d) *
+    Math.pow(s, -FSRS_W[9]) *
+    (Math.exp((1 - r) * FSRS_W[10]) - 1) *
+    hardPenalty *
+    easyBonus +
+    1;
+  return clampStability(s * mult);
+}
+
+function nextForgetStability(d, s, r) {
+  const raw = FSRS_W[11] * Math.pow(d, -FSRS_W[12]) * (Math.pow(s + 1, FSRS_W[13]) - 1) * Math.exp((1 - r) * FSRS_W[14]);
+  return clampStability(Math.min(s, raw));
+}
+
+function nextShortTermStability(s, g) {
+  return clampStability(s * Math.exp(FSRS_W[17] * (g - 3 + FSRS_W[18])));
+}
+
+export function fsrsIntervalDays(stability, desiredRetention = DEFAULT_RETENTION, scale = 1) {
+  const s = clampStability(stability);
+  const ret = clampRetention(desiredRetention);
+  const sc = clampScale(scale);
+  const raw = (s / FSRS_FACTOR) * (Math.pow(ret, 1 / FSRS_DECAY) - 1) * sc;
+  return Math.max(1, Math.round(raw));
+}
+
+function stepFsrs(item, grade, now, desiredRetention = DEFAULT_RETENTION) {
+  const g = GRADE_NUM[grade] || 3;
+  const bf = backfillFsrs(item);
+  const ret = clampRetention(desiredRetention ?? (item && item.desiredRetention));
+  const last = Number(item && (item.lastReviewAt || item.updatedAt || item.createdAt)) || now;
+  const elapsedDays = bf.fsrsState === 0 ? 0 : Math.max(0, (now - last) / DAY_MS);
+
+  let nextS;
+  let nextD;
+  let nextState;
+
+  if (bf.fsrsState === 0 || bf.stability <= 0) {
+    nextD = initDifficulty(g);
+    nextS = initStability(g);
+    nextState = g === 1 ? 1 : 2;
+  } else {
+    nextD = nextDifficulty(bf.difficulty, g);
+    const r = forgettingCurve(elapsedDays, bf.stability);
+    if (g === 1) {
+      nextS = nextForgetStability(bf.difficulty, bf.stability, r);
+      nextState = 3; // Relearning
+    } else if (elapsedDays < 1) {
+      nextS = nextShortTermStability(bf.stability, g);
+      nextState = 2;
+    } else {
+      nextS = nextRecallStability(bf.difficulty, bf.stability, r, g);
+      nextState = 2;
+    }
+  }
+  return {
+    stability: nextS,
+    difficulty: nextD,
+    fsrsState: nextState,
+    desiredRetention: ret,
+  };
+}
+
+/** 依据 stability 推导兼容展示用 stage (0..4)（仅供新 FSRS 卡片辅助视图；applyReview 另保留旧阶跃以兼容既有测试）。 */
+export function derivedStageFromStability(stability) {
+  const s = Number(stability) || 0;
+  if (s >= 14) return 4;
+  if (s >= 6) return 3;
+  if (s >= 3) return 2;
+  if (s >= 1.5) return 1;
+  return 0;
+}
+
+export function nextDue(stage, now = Date.now(), ease = DEFAULT_EASE, scale = 1, fsrsOpts = null) {
+  if (fsrsOpts && Number(fsrsOpts.stability) > 0) {
+    const days = fsrsIntervalDays(fsrsOpts.stability, fsrsOpts.desiredRetention, scale);
+    return now + days * DAY_MS;
+  }
+  const s = Math.max(0, Math.min(Number(stage) || 0, INTERVALS_MS.length - 1));
+  const f = (clampEase(Number(ease) || DEFAULT_EASE) / DEFAULT_EASE) * clampScale(scale);
+  const days = Math.max(1, Math.round((INTERVALS_MS[s] * f) / DAY_MS));
+  return now + days * DAY_MS;
+}
+
 /** grade: 'again' | 'hard' | 'good' | 'easy'
- *  毕业机制（1.4.35，与 service-worker 内 applyReview 保持同逻辑）：
- *  顶阶评 good / 接近顶阶评 easy → graduated=true 退出常规队列；again 打回第 0 阶。
- *  R14 FSRS-lite：ease 随评分微调并随词条持久化；**本次间隔按「评分前 ease」缩放**，
- *  评分 delta 只调整存储值、影响之后的间隔——ease=2.5 时间隔与 1.12 旧行为一致。
- *  R17：第 4 参 scale = 用户间隔倍率（设置键 fsrsIntervalScale，缺省 1）。 */
-export function applyReview(item, grade, now = Date.now(), scale = 1) {
-  const stage = Number(item.stage || 0);
+ *  FSRS-5 调度 + stage/ease/graduated 兼容投影（sw-lookup.test.mjs & regression.test.mjs 全兼容）。 */
+export function applyReview(item, grade, now = Date.now(), scale = 1, opts = {}) {
+  const safeItem = item && typeof item === 'object' ? item : {};
+  const rawStage = Number(safeItem.stage);
+  const stage = Number.isFinite(rawStage) ? Math.max(0, Math.min(rawStage, INTERVALS_MS.length - 1)) : 0;
   const MAX_STAGE = INTERVALS_MS.length - 1;
   let nextStage = stage;
-  let lapses = item.lapses || 0;
-  let graduated = !!item.graduated;
-  let reviews = (item.reviews || 0) + 1;
-  const ease0 = clampEase(easeOf(item)); // 评分前 ease：决定本次间隔
-  const nextEase = clampEase(ease0 + (EASE_DELTA[grade] || 0)); // 存储 ease：影响下次
-  // R15 复习记忆矩阵：gradeHistory 追加 {t, g}（上限 200 条，超出丢最旧；旧数据无字段自动兼容）
-  const gradeHistory = Array.isArray(item.gradeHistory) ? item.gradeHistory.slice() : [];
-  gradeHistory.push({ t: now, g: String(grade || 'good') });
+  let lapses = Number(safeItem.lapses) || 0;
+  let graduated = !!safeItem.graduated;
+  const reviews = (Number(safeItem.reviews) || 0) + 1;
+  const ease0 = clampEase(easeOf(safeItem));
+  const hasGrade = Object.prototype.hasOwnProperty.call(EASE_DELTA, grade);
+  const delta = hasGrade ? EASE_DELTA[grade] : 0;
+  const nextEase = clampEase(ease0 + delta);
+  const safeGrade = hasGrade ? grade : 'good';
+
+  const gradeHistory = Array.isArray(safeItem.gradeHistory) ? safeItem.gradeHistory.slice() : [];
+  gradeHistory.push({ t: now, g: safeGrade });
   if (gradeHistory.length > GRADE_HISTORY_MAX) gradeHistory.splice(0, gradeHistory.length - GRADE_HISTORY_MAX);
 
   if (grade === 'again') {
@@ -80,54 +258,64 @@ export function applyReview(item, grade, now = Date.now(), scale = 1) {
     if (stage >= MAX_STAGE - 1) graduated = true;
   }
 
+  const retention = clampRetention(opts && opts.desiredRetention != null ? opts.desiredRetention : safeItem.desiredRetention);
+  const fsrs = stepFsrs(safeItem, safeGrade, now, retention);
+  const scheduledDays = grade === 'again'
+    ? 1
+    : fsrsIntervalDays(fsrs.stability, fsrs.desiredRetention, scale);
+  const dueAt = hasGrade ? now + scheduledDays * DAY_MS : nextDue(nextStage, now, ease0, scale);
+
   return {
-    ...item,
+    ...safeItem,
     stage: nextStage,
     reviews,
     lapses,
     graduated,
     ease: nextEase,
+    stability: fsrs.stability,
+    difficulty: fsrs.difficulty,
+    fsrsState: fsrs.fsrsState,
+    desiredRetention: fsrs.desiredRetention,
+    scheduledDays,
     gradeHistory,
-    // R25：again 打回时清除 Anki 推送记录（与 service-worker 内 applyReview 同签名镜像）；
-    // 其他评分透传原值，无 ankiedAt 的词条输出 undefined（序列化时自动丢弃）。
-    ankiedAt: grade === 'again' ? undefined : (item.ankiedAt || undefined),
-    graduatedAt: graduated ? now : (item.graduatedAt || undefined),
-    dueAt: nextDue(nextStage, now, ease0, scale),
+    ankiedAt: grade === 'again' ? undefined : (safeItem.ankiedAt || undefined),
+    graduatedAt: graduated ? now : (safeItem.graduatedAt || undefined),
+    dueAt,
     lastReviewAt: now,
   };
 }
 
-export function isDue(item, now = Date.now()) {
-  if (item.graduated) return false;
+export function isDue(item, now = Date.now(), opts = {}) {
+  if (!item || typeof item !== 'object') return false;
+  if (item.graduated && !(opts && opts.includeGraduated)) return false;
   return !item.dueAt || item.dueAt <= now;
 }
 
-export function filterDue(list, now = Date.now()) {
-  return list.filter((x) => isDue(x, now));
+export function filterDue(list, now = Date.now(), opts = {}) {
+  return (Array.isArray(list) ? list : []).filter((x) => isDue(x, now, opts));
 }
 
-export function stageLabel(stage) {
-  const labels = ['新词', '1天', '2天', '4天', '7天', '已掌握'];
-  const s = Number(stage || 0);
+export function stageLabel(stage, graduated) {
+  if (graduated === true) return '已掌握';
+  const labels = ['新词', '1天', '2天', '4天', '7天', '15天'];
+  const s = Math.max(0, Number(stage) || 0);
   return labels[Math.min(s + 1, labels.length - 1)] || '新词';
 }
 
-// —— 1.6 R4 复习强化：以下为纯函数扩展，不改动上方既有导出的行为 ——
-
-const DAY_MS = 24 * 3600 * 1000;
-
-/** 1.6 R4：评分间隔预览（评分按钮小字提示用）。
- *  规则与 applyReview 逐条对齐：again→第0阶(1天)；hard 保留当前阶；
- *  good +1（顶阶毕业）；easy +2（stage≥MAX-1 时毕业）。
- *  R14 FSRS-lite：ease 可选（缺省 2.5）——预览天数与 applyReview 落账共用同一
- *  量化口径（基准天数 × 「评分前 ease」缩放、整日取整、至少 1 天），保证
- *  「预览天数 × 1天 === dueAt − lastReviewAt」恒成立；毕业判定不受 ease 影响。
- *  返回中文短文案：'1天'/'2天'/'4天'/'7天'/'15天'/'毕业'。 */
-export function previewInterval(stage, grade, ease = DEFAULT_EASE, scale = 1) {
+/** 评分间隔预览（支持传入第 5 参 item/opts 走真实 FSRS-5 间隔计算，不传第 5 参兼容旧 4 参调用）。 */
+export function previewInterval(stage, grade, ease = DEFAULT_EASE, scale = 1, itemOrOpts = null) {
   const MAX_STAGE = INTERVALS_MS.length - 1;
   const s = Math.max(0, Math.min(Number(stage || 0), MAX_STAGE));
-  const e0 = clampEase(Number(ease) || DEFAULT_EASE); // 与 applyReview 同口径：按评分前 ease
-  const sc = clampScale(scale); // R17：用户间隔倍率与落账同口径
+  if (itemOrOpts && typeof itemOrOpts === 'object') {
+    const now = Number(itemOrOpts.now) || Date.now();
+    const ret = clampRetention(itemOrOpts.desiredRetention);
+    const fsrs = stepFsrs(itemOrOpts, grade, now, ret);
+    const days = grade === 'again' ? 1 : fsrsIntervalDays(fsrs.stability, fsrs.desiredRetention, scale);
+    const willGraduate = (grade === 'good' && s >= MAX_STAGE) || (grade === 'easy' && s >= MAX_STAGE - 1);
+    return willGraduate ? `${days}天·毕业` : `${days}天`;
+  }
+  const e0 = clampEase(Number(ease) || DEFAULT_EASE);
+  const sc = clampScale(scale);
   const daysAt = (st) => Math.max(1, Math.round((INTERVALS_MS[Math.max(0, Math.min(st, MAX_STAGE))] / DAY_MS) * (e0 / DEFAULT_EASE) * sc));
   if (grade === 'again') return `${daysAt(0)}天`;
   if (grade === 'hard') return `${daysAt(s)}天`;
@@ -142,8 +330,6 @@ export function previewInterval(stage, grade, ease = DEFAULT_EASE, scale = 1) {
   return `${daysAt(s)}天`;
 }
 
-/** 1.6 R4：连续学习天数。按 updatedAt / createdAt / lastReviewAt / gradeHistory[].t 的自然日去重，
- *  从今天往回数连续天数；今天还没学不打断连续（从昨天起算），昨天也没有记录则返回 0。 */
 export function streakDays(list, now = Date.now()) {
   try {
     const dayKey = (d) => d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate();
@@ -165,7 +351,7 @@ export function streakDays(list, now = Date.now()) {
     }
     const cur = new Date(now);
     const cursor = new Date(cur.getFullYear(), cur.getMonth(), cur.getDate());
-    if (!days.has(dayKey(cursor))) cursor.setDate(cursor.getDate() - 1); // 今天未学不打断，从昨天起算
+    if (!days.has(dayKey(cursor))) cursor.setDate(cursor.getDate() - 1);
     let streak = 0;
     while (days.has(dayKey(cursor))) {
       streak += 1;
@@ -177,14 +363,6 @@ export function streakDays(list, now = Date.now()) {
   }
 }
 
-// —— 1.10 R10 学习概览：阶段分布（纯函数，供侧栏「阶段分布条」使用） ——
-
-/** R10：生词本阶段分布。
- *  口径：graduated===true 的词条单列「已毕业」桶（毕业词已退出常规队列，不看 stage）；
- *  其余按 stage 0..4 分桶（stage 缺省按 0、越界钳到 0..4）。
- *  返回定长 6 段数组（未毕业 stage0→stage4 + 已毕业），段序与侧栏 OV_DIST_LABELS 一一对应：
- *  [{stage:0,graduated:false,count},…,{stage:4,graduated:false,count},{stage:4,graduated:true,count}]
- *  不修改入参；空列表/非数组返回全 0 段。 */
 export function stageDistribution(list) {
   const MAX_STAGE = INTERVALS_MS.length - 1;
   const buckets = [];
@@ -200,10 +378,6 @@ export function stageDistribution(list) {
   return buckets;
 }
 
-/** R15 复习记忆矩阵：评分历史分布（again/hard/good/easy 历史累计）。
- *  口径：聚合全表各词条 gradeHistory（[{t, g}]，g 为四档评分；非法 g 忽略），
- *  返回 [{grade:'again',count},…,{grade:'easy',count}] 固定四段（旧→新段序固定）。
- *  旧数据无 gradeHistory 字段不报错；不修改入参。供侧栏概览「复习结果分布」使用。 */
 export function gradeDistribution(list) {
   const out = GRADES.map((g) => ({ grade: g, count: 0 }));
   try {
@@ -220,8 +394,6 @@ export function gradeDistribution(list) {
   return out;
 }
 
-/** 1.6 R4：最近 N 天每日新增计数数组（旧→新），按 createdAt 自然日统计。
- *  供侧栏「学习概览」7 天迷你条形图使用；越界（更早/未来）的记录不计入。 */
 export function dailyCounts(list, days = 7, now = Date.now()) {
   const n = Math.max(1, Number(days) || 7);
   const out = new Array(n).fill(0);
@@ -242,19 +414,6 @@ export function dailyCounts(list, days = 7, now = Date.now()) {
   return out;
 }
 
-// =====================================================================================
-// —— R35 每日新词上限（纯函数段，不动上方既有导出；sidepanel buildDueQueue 消费）——
-// 口径：队列侧「新词」= reviews===0 且 !graduated（从未评分、未毕业）；「今日已学新词数」
-// 按「首次评分时间在今日（本地时区自然日）」计——评分落账后 reviews>0，故以 gradeHistory[0].t
-// （applyReview 顺序 push，[0] 即首评）或旧数据无 gradeHistory 时回退 lastReviewAt 判定，
-// 毕业（graduated=true）词不计。limit 生效时到期队列里新词只放行 max(0, limit - learnedToday) 个。
-// =====================================================================================
-
-/** R35：今日已学新词数。
- *  一条词条计入当且仅当：未毕业（graduated 非 true）且「首次评分时间」落在今日（与 now 同一
- *  本地时区自然日）。首次评分时间：gradeHistory 为非空数组取 gradeHistory[0].t（首评）；
- *  无 gradeHistory 的旧数据回退 lastReviewAt；两者皆无（从未评分的新词）不计入。
- *  防御式：list 非数组/条目非法/时间非法一律跳过，空表返回 0。 */
 export function countLearnedNewToday(list, now = Date.now()) {
   try {
     if (!Array.isArray(list)) return 0;
@@ -262,9 +421,9 @@ export function countLearnedNewToday(list, now = Date.now()) {
     const dayKey = d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate();
     let n = 0;
     for (const x of list || []) {
-      if (!x || typeof x !== 'object' || x.graduated === true) continue;
+      if (!x || typeof x !== 'object') continue;
       const h = Array.isArray(x.gradeHistory) ? x.gradeHistory : null;
-      const first = h && h.length ? Number(h[0] && h[0].t) : Number(x.lastReviewAt);
+      const first = h && h.length ? Number(h[0] && h[0].t) : (Number(x.reviews) > 0 ? Number(x.lastReviewAt) : 0);
       if (!Number.isFinite(first) || first <= 0) continue;
       const fd = new Date(first);
       if (fd.getFullYear() * 10000 + (fd.getMonth() + 1) * 100 + fd.getDate() === dayKey) n += 1;
@@ -275,14 +434,92 @@ export function countLearnedNewToday(list, now = Date.now()) {
   }
 }
 
-/** R35：把每日新词上限应用到到期队列。
- *  limit 非正数或非有限值 → 原样返回同一引用（逐字节同旧路径，零行为变化）；
- *  否则返回新数组（不改入参）：新词（reviews===0 且 !graduated）在队列中按序（调用方已按
- *  dueAt 升序排好）只保留前 max(0, limit - learnedToday) 个，其余新词剔除；
- *  非新词（reviews>0，含 again 打回的旧词）全部保留不受限。 */
+/** 统计今日实际完成过至少一次复习评分的词条数（含新词首次学与旧词复习）。 */
+export function countReviewedToday(list, now = Date.now()) {
+  try {
+    if (!Array.isArray(list)) return 0;
+    const d = new Date(now);
+    const dayKey = d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate();
+    let n = 0;
+    for (const x of list || []) {
+      if (!x || typeof x !== 'object') continue;
+      const h = Array.isArray(x.gradeHistory) ? x.gradeHistory : null;
+      let hit = false;
+      if (h && h.length) {
+        for (let i = h.length - 1; i >= 0; i -= 1) {
+          const ts = Number(h[i] && h[i].t);
+          if (!Number.isFinite(ts) || ts <= 0) continue;
+          const fd = new Date(ts);
+          if (fd.getFullYear() * 10000 + (fd.getMonth() + 1) * 100 + fd.getDate() === dayKey) {
+            hit = true;
+            break;
+          }
+        }
+      } else if (Number(x.reviews) > 0 && Number(x.lastReviewAt) > 0) {
+        const fd = new Date(Number(x.lastReviewAt));
+        if (fd.getFullYear() * 10000 + (fd.getMonth() + 1) * 100 + fd.getDate() === dayKey) hit = true;
+      }
+      if (hit) n += 1;
+    }
+    return n;
+  } catch (_) {
+    return 0;
+  }
+}
+
+/** 每日复习上限（只限制已学过的到期复习词，新词由 applyDailyNewLimit 单独限额；limit<=0 不限）。 */
+export function applyDailyReviewLimit(queue, limit, reviewedToday = 0) {
+  const lim = Number(limit);
+  if (!Number.isFinite(lim) || lim <= 0) return queue;
+  const q = Array.isArray(queue) ? queue : [];
+  const allow = Math.max(0, Math.floor(lim) - Math.floor(Number(reviewedToday) || 0));
+  const out = [];
+  let revLeft = allow;
+  for (const x of q) {
+    const isReview = !!x && typeof x === 'object' && Number(x.reviews) > 0;
+    if (isReview) {
+      if (revLeft <= 0) continue;
+      revLeft -= 1;
+    }
+    out.push(x);
+  }
+  return out;
+}
+
+/** 按 FSRS-5 实时记忆保留率 R 升序排（最濒临遗忘的词排最前，未学新词保持 dueAt 序）。 */
+export function sortByRetentionUrgency(queue, now = Date.now()) {
+  const q = Array.isArray(queue) ? queue.slice() : [];
+  const rMap = new Map();
+  for (const x of q) {
+    if (!x) continue;
+    const r = computeRetrievability(x, now);
+    rMap.set(x, r === null ? 2 : r);
+  }
+  return q.sort((a, b) => {
+    const ra = rMap.get(a) ?? 2;
+    const rb = rMap.get(b) ?? 2;
+    if (ra !== rb) return ra - rb;
+    return Number(a && a.dueAt || 0) - Number(b && b.dueAt || 0);
+  });
+}
+
+/** 计算人性化下次复习倒计时标签（用于列表详情展示）。 */
+export function formatDueCountdown(item, now = Date.now()) {
+  if (!item || typeof item !== 'object') return '';
+  if (item.graduated === true) {
+    const r = computeRetrievability(item, now);
+    return r !== null ? `已掌握 · 保留率 ${Math.round(r * 100)}%` : '已掌握';
+  }
+  const due = Number(item.dueAt || 0);
+  if (!due || due <= now) return '已到期';
+  const diffDays = Math.ceil((due - now) / DAY_MS);
+  if (diffDays <= 1) return '明天复习';
+  return `${diffDays}天后复习`;
+}
+
 export function applyDailyNewLimit(queue, limit, learnedToday, now = Date.now()) {
   const lim = Number(limit);
-  if (!Number.isFinite(lim) || lim <= 0) return queue; // 0=不限/非法值：原引用原样返回
+  if (!Number.isFinite(lim) || lim <= 0) return queue;
   const q = Array.isArray(queue) ? queue : [];
   const allow = Math.max(0, Math.floor(lim) - Math.floor(Number(learnedToday) || 0));
   const out = [];
@@ -290,7 +527,7 @@ export function applyDailyNewLimit(queue, limit, learnedToday, now = Date.now())
   for (const x of q) {
     const isNew = !!x && typeof x === 'object' && !x.graduated && !(Number(x.reviews) > 0);
     if (isNew) {
-      if (newLeft <= 0) continue; // 超限新词剔除
+      if (newLeft <= 0) continue;
       newLeft -= 1;
     }
     out.push(x);
@@ -298,20 +535,6 @@ export function applyDailyNewLimit(queue, limit, learnedToday, now = Date.now())
   return out;
 }
 
-// =====================================================================================
-// —— R36 例句填空（纯函数段，不动上方既有导出；sidepanel 复习卡填空态消费）——
-// 口径：word 在 sentence 中大小写不敏感、词边界匹配地替换为 '____'（4 个下划线）；
-// 词边界=匹配段前后紧邻字符若是字母/数字/'/- 之一则视为词内、不算完整词出现（"cat" 不切
-// "category"/"concat"/"cat's"/"well-known 里的 known"）；找不到完整词出现（或入参非法）
-// 返回 null，作为调用方回退既有卡形态的信号。v1 严格原词出现才出题：不做词形容差
-// （went→go 这类变形不挖空，属后续轮）。
-// =====================================================================================
-
-/** R36：把 sentence 中的 word 挖空为 '____'（例句填空题面）。
- *  - 大小写不敏感；句中多次出现全部替换；
- *  - 词边界匹配：匹配段前/后紧邻字符是 [0-9A-Za-z'-] 视为词内不替换（' 与 - 属英文词内字符）；
- *  - 找不到完整词出现 → null（调用方回退非填空形态）；正则特殊字符（如 c++）按字面匹配；
- *  - 防御式：非字符串入参 / trim 后空 word → null；不修改入参。 */
 export function makeCloze(sentence, word) {
   try {
     if (typeof sentence !== 'string' || typeof word !== 'string') return null;
@@ -327,43 +550,17 @@ export function makeCloze(sentence, word) {
   }
 }
 
-// =====================================================================================
-// —— R39 收藏/复习周趋势（纯函数段，不动上方既有导出；sidepanel 概览 #ov-trend 消费）——
-// 口径：按本地时区自然周（周一起算）聚合最近 N 周（含当前周），旧→新定长返回。
-// 周界处理与 dailyCounts/streakDays 同款本地时区自然日口径（周一 0 点 = 周界）：
-//  - saved = 该周 createdAt 落入的词条数（与概览「今日新收」同按收藏时间视角）；
-//  - reviewed = 该周 gradeHistory 各事件 t 落入的次数之和（R15 口径；旧数据无 gradeHistory
-//    字段不报错计 0，事件缺 t / 非法 t 跳过）；
-//  - start = 该周周一 0 点本地时间戳（含当前周在内往回推 N-1 周，DST 用本地日历 setDate
-//    步进，不按毫秒直减，避免夏令时漂移出非 0 点边界）。
-// 防御式：list 非数组 / 条目非法 / 时间非法一律跳过；weeks 非法回退 8（钳 1..260）；
-// now 非法回退 Date.now()；空表/全越界返回全 0 定长数组。不修改入参。
-// =====================================================================================
-
-const R39_WEEK_MS = 7 * DAY_MS;
-
-/** R39：时间戳所在自然周的周一 0 点（本地时区）。 */
 function r39MondayStart(ts) {
   const d = new Date(ts);
   d.setHours(0, 0, 0, 0);
-  d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); // getDay() 0=周日 → 回退到本周一
+  d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
   return d.getTime();
 }
 
-/** R39：时间戳的「本地时区天数序号」（1970-01-01 本地日起算的整数天）。
- *  供周桶下标运算用：每事件仅 1 次 Date 分配（比 setHours/setDate 变异路径快 ~3 倍，
- *  万词×200 历史 worst-case 从 ~330ms 降到 ~110ms）。无夏令时时区（含国内）为精确整除；
- *  DST 时区在切换日凌晨 1 小时窗口内与 setHours 口径可能有 ±1h 偏差，仅影响跨周界
- *  极端瞬间（与 dailyCounts/streakDays 的本地时区口径同族近似）。 */
 function r39LocalDays(ts) {
   return Math.floor((ts - new Date(ts).getTimezoneOffset() * 60000) / DAY_MS);
 }
 
-/** R39：最近 N 周收藏/复习趋势。
- *  返回定长 N 数组（旧→新）[{ start, saved, reviewed }]：
- *  start=该周周一 0 点本地时间戳；saved=该周 createdAt 落入的词条数；
- *  reviewed=该周 gradeHistory 各事件 t 落入的次数之和（旧数据无 gradeHistory 不报错计 0）。
- *  窗口外（早于最旧一周 / 晚于当前周的未来时间戳）一律不计。防御式见上方段注释。 */
 export function weeklyTrend(list, weeks = 8, now = Date.now()) {
   const w = Math.floor(Number(weeks));
   const n = Number.isFinite(w) && w >= 1 ? Math.min(w, 260) : 8;
@@ -371,7 +568,6 @@ export function weeklyTrend(list, weeks = 8, now = Date.now()) {
   const at = Number.isFinite(base) && base > 0 ? base : Date.now();
   const out = [];
   try {
-    // 各周周一 0 点锚点：从本周一按本地日历 setDate 步进（免疫 DST 毫秒漂移；仅 ≤n 次，非热点）
     const anchors = [];
     const cur = new Date(r39MondayStart(at));
     for (let i = n - 1; i >= 0; i -= 1) {
@@ -380,12 +576,10 @@ export function weeklyTrend(list, weeks = 8, now = Date.now()) {
       anchors.push(d.getTime());
     }
     for (const a of anchors) out.push({ start: a, saved: 0, reviewed: 0 });
-    // 事件分桶走「本地天序号」整数运算：idx = floor((当天 - 首锚周一) / 7)，
-    // 周日 23:59:59.999 与周一 00:00:00.000 天序号恰好差 1，边界精确（非 DST 时区）
     const firstDay = r39LocalDays(anchors[0]);
     const idxOf = (ts) => {
       const i = Math.floor((r39LocalDays(ts) - firstDay) / 7);
-      return i >= 0 && i < n ? i : -1; // 窗口外（越旧/未来周）不计
+      return i >= 0 && i < n ? i : -1;
     };
     for (const x of Array.isArray(list) ? list : []) {
       if (!x || typeof x !== 'object') continue;
@@ -403,30 +597,12 @@ export function weeklyTrend(list, weeks = 8, now = Date.now()) {
         if (i >= 0) out[i].reviewed += 1;
       }
     }
-  } catch (_) {
-    // 防御：任何异常保留已累计部分（anchors 恒有效，start 列不受影响）
-  }
+  } catch (_) {}
   return out;
 }
 
-// =====================================================================================
-// —— R40 复习优先（纯函数段，不动上方既有导出；sidepanel buildDueQueue 排序层消费）——
-// 口径（主控定稿 v2，替代初版「逾期天数降序」方案）：buildDueQueue 上游本就 dueAt 升序——
-// 而「逾期天数降序」对已排序输入恒等价于 dueAt 升序（数学对偶，初版套件 A10 断言实证），
-// 在真实链路上无可观察效果。本开关的真正价值在**分段**：on=true 时到期复习词（reviews>0，
-// 先还旧账）全部排在从未学过的新词（reviews===0）之前，段内保持输入相对序（上游已 dueAt
-// 升序，段内即 dueAt 升序）；稳定分区返回新数组（不改入参、元素引用不变）。on 非 true →
-// 原引用返回（buildDueQueue 默认关路径逐字节同 v1.39，零迁移）。链序：filterDue+sort →
-// 复习优先分区（排序层）→ reviewFilterIds → dailyLimit（过滤层），排序先于过滤。
-// =====================================================================================
-
-/** R40：复习优先分区（到期复习词先于新词）。
- *  - on 非 true（含 false/undefined/0/1/'yes' 等一切非严格 true 值）→ 原引用原样返回；
- *  - on=true → 稳定分区新数组（不改入参、元素引用不变）：reviews>0 的词条在前、
- *    reviews 缺失或 0（新词）在后，两段各自保持输入相对次序；
- *  - 防御式：queue 非数组按 [] 处理；空数组返回 []。 */
 export function applyOverduePriority(queue, on) {
-  if (on !== true) return queue; // 默认关/非法值：原引用原样返回（逐字节同旧路径）
+  if (on !== true) return queue;
   const q = Array.isArray(queue) ? queue : [];
   const due = [];
   const fresh = [];
@@ -437,28 +613,10 @@ export function applyOverduePriority(queue, on) {
   return due.concat(fresh);
 }
 
-// =====================================================================================
-// —— R42 词形变化等价判定（纯函数段，不动上方既有导出；sidepanel 拼写/填空 Enter 提交判定消费）——
-// 背景：收藏的词是原形（go），句子里遇到/心里记的常是屈折形（went/studies）——拼对了屈折形
-// 不该判 ✗（背单词「更记得住」的打磨点）。口径：等价集 = 原词 + 该词的变形家族；family 由调用方
-// 传入（sidepanel 侧加载 data/inflection.json，本函数只做「归一 + 去重 + 防御」，不感知数据源）；
-// 判定时输入与等价集任一成员 trim+大小写不敏感相等即通过：精确命中原词=旧口径（文案不变），
-// 命中变体=新增放行。变体匹配只用于「判对」，不用于挖空生成（makeCloze 仍按原词出题，
-// 句子里的原词是 what it is，见上方 R36 段）。等价集为空（无 family）时调用方回落精确判定，
-// 行为与 v1.41 逐字节一致。
-// =====================================================================================
-
-/** R42：构造拼写等价集（去重归一）。
- *  - 返回 lowercase+trim 归一数组，首元素恒为 normalize(word)（原词优先、原词不重复入列）；
- *  - family 非数组 / 空数组 → 仅 [normalize(word)]（调用方精确判定回落，零行为变化）；
- *  - word 非字符串 / trim 后空 → []（空等价集，调用方同样回落精确判定且不会误放行空输入）；
- *  - family 成员非法（非字符串 / trim 后空）跳过；重复成员（含与原词重复的）只保留首个；
- *  - 多词短语按字符序同样归一（含空格照算）；
- *  - 不修改入参；防御式兜底（任何异常返回 []）。 */
 export function buildSpellVariants(word, family) {
   const norm = (s) => (typeof s === 'string' ? s.trim().toLowerCase() : '');
   const base = norm(word);
-  if (!base) return []; // 非法/空 word：空等价集（调用方回落精确判定）
+  if (!base) return [];
   const out = [base];
   try {
     if (Array.isArray(family)) {
@@ -467,23 +625,188 @@ export function buildSpellVariants(word, family) {
         if (n && out.indexOf(n) < 0) out.push(n);
       }
     }
-  } catch (_) {
-    // 防御：family 疑似正常但遍历异常（Proxy/原型篡改等极端环境）——保留已归一前缀
-  }
+  } catch (_) {}
   return out;
 }
 
-// =====================================================================================
-// —— R46 本周锚点（纯函数段，不动上方既有导出；sidepanel「本周」视图过滤与汇总头消费）——
-// 口径与 R39 weeklyTrend 的周界完全同源（内部直接复用 r39MondayStart）：返回「本周一
-// 00:00 本地时区」的毫秒值。「本周收藏」= createdAt >= weekMondayStart()（周一起算、
-// 到当前时刻）；DST 免疫与 r39MondayStart 相同（本地日历 setHours/setDate 步进）。
-// 本文件本轮仅此一个追加导出，任何既有函数行为零改动。
-// =====================================================================================
-
-/** R46：本周一 0 点（本地时区）毫秒值——「本周」视图的收藏时间锚点（与 R39 weeklyTrend 周界同源）。
- *  防御式：now 非法（非有限数 / ≤0）回退 Date.now()，与 weeklyTrend 的 now 防御同口径。 */
 export function weekMondayStart(now = Date.now()) {
   const base = Number(now);
   return r39MondayStart(Number.isFinite(base) && base > 0 ? base : Date.now());
 }
+
+// =====================================================================================
+// —— SVG 分析纯函数：retentionStats / sourceDistribution / cefrDistribution ——
+// =====================================================================================
+
+/** 计算词条的 FSRS 稳定度分桶键（new | lt3 | d3_14 | d14_60 | gt60）。 */
+export function stabilityBucketOf(x) {
+  const bf = backfillFsrs(x);
+  if (bf.fsrsState === 0 || bf.stability <= 0) return 'new';
+  if (bf.stability < 3) return 'lt3';
+  if (bf.stability < 14) return 'd3_14';
+  if (bf.stability < 60) return 'd14_60';
+  return 'gt60';
+}
+
+/** FSRS-5 记忆保持与稳定度分布统计（供侧栏 SVG 图表消费）。 */
+export function retentionStats(list, now = Date.now()) {
+  const items = Array.isArray(list) ? list : [];
+  const buckets = [
+    { key: 'new', label: '未学', count: 0 },
+    { key: 'lt3', label: '<3天', count: 0 },
+    { key: 'd3_14', label: '3–14天', count: 0 },
+    { key: 'd14_60', label: '14–60天', count: 0 },
+    { key: 'gt60', label: '60天+', count: 0 },
+  ];
+  const bucketMap = new Map(buckets.map((b) => [b.key, b]));
+  let reviewedCards = 0;
+  let sumS = 0;
+  let sumD = 0;
+  let sumR = 0;
+  let rCount = 0;
+  let totalPass = 0;
+  let totalGrades = 0;
+  const stabilities = [];
+
+  for (const x of items) {
+    if (!x || typeof x !== 'object') continue;
+    const h = Array.isArray(x.gradeHistory) ? x.gradeHistory : [];
+    for (const ev of h) {
+      if (!ev || !ev.g) continue;
+      totalGrades += 1;
+      if (ev.g !== 'again') totalPass += 1;
+    }
+    const bKey = stabilityBucketOf(x);
+    bucketMap.get(bKey).count += 1;
+    if (bKey === 'new') continue;
+    const bf = backfillFsrs(x);
+    reviewedCards += 1;
+    sumS += bf.stability;
+    sumD += bf.difficulty;
+    stabilities.push(bf.stability);
+
+    const r = computeRetrievability(x, now);
+    if (r !== null) {
+      sumR += r;
+      rCount += 1;
+    }
+  }
+
+  const avgStability = reviewedCards ? Math.round((sumS / reviewedCards) * 10) / 10 : 0;
+  const avgDifficulty = reviewedCards ? Math.round((sumD / reviewedCards) * 10) / 10 : 0;
+  const avgRetrievability = rCount ? Math.round((sumR / rCount) * 1000) / 1000 : 1;
+  const trueRetention = totalGrades ? Math.round((totalPass / totalGrades) * 1000) / 1000 : 1;
+
+  const curveDays = [0, 1, 3, 7, 14, 30, 60];
+  const curvePoints = curveDays.map((day) => {
+    if (!stabilities.length) return { day, retention: 1 };
+    let sR = 0;
+    for (const s of stabilities) sR += forgettingCurve(day, s);
+    return { day, retention: Math.round((sR / stabilities.length) * 1000) / 1000 };
+  });
+
+  return {
+    totalCards: items.length,
+    reviewedCards,
+    avgStability,
+    avgDifficulty,
+    avgRetrievability,
+    trueRetention,
+    totalGrades,
+    stabilityBuckets: buckets,
+    curvePoints,
+  };
+}
+
+const SOURCE_LABELS = [
+  ['article', '新闻/文章'],
+  ['tweet', 'X/推文'],
+  ['youtube', 'YouTube'],
+  ['twitch', 'Twitch'],
+  ['pdf', 'PDF'],
+  ['epub', 'ePub'],
+  ['manual', '手动/快查'],
+];
+
+export function inferSourceType(x, encSourceByCard = null) {
+  if (!x || typeof x !== 'object') return 'manual';
+  const fromEnc = encSourceByCard && x.id ? encSourceByCard.get(x.id) : '';
+  if (fromEnc && SOURCE_LABELS.some((s) => s[0] === fromEnc)) return fromEnc;
+  const explicit = String(x.sourceType || (x.meta && x.meta.sourceType) || '').toLowerCase();
+  if (SOURCE_LABELS.some((s) => s[0] === explicit)) return explicit;
+  const u = String(x.url || '').toLowerCase();
+  if (!u) {
+    const t = String(x.title || '').toLowerCase();
+    if (t.includes('pdf')) return 'pdf';
+    if (t.includes('epub')) return 'epub';
+    return 'manual';
+  }
+  if (/youtube\.com|youtu\.be/.test(u)) return 'youtube';
+  if (/twitch\.tv/.test(u)) return 'twitch';
+  if (/(?:^|\/\/)(?:mobile\.)?(?:x|twitter)\.com/.test(u)) return 'tweet';
+  if (/\.pdf(?:$|\?)/i.test(u)) return 'pdf';
+  return 'article';
+}
+
+/** 来源渠道分布（结合 card 字段与 IDB encounters 列表）。 */
+export function sourceDistribution(list, encounters = []) {
+  const items = Array.isArray(list) ? list : [];
+  const byCard = new Map();
+  for (const en of Array.isArray(encounters) ? encounters : []) {
+    if (!en || !en.cardId || !en.sourceType) continue;
+    if (!byCard.has(en.cardId)) byCard.set(en.cardId, String(en.sourceType).toLowerCase());
+  }
+  const counts = new Map(SOURCE_LABELS.map(([k]) => [k, 0]));
+  for (const x of items) {
+    if (!x || typeof x !== 'object') continue;
+    const st = inferSourceType(x, byCard);
+    counts.set(st, (counts.get(st) || 0) + 1);
+  }
+  return SOURCE_LABELS.map(([sourceType, label]) => ({
+    sourceType,
+    label,
+    count: counts.get(sourceType) || 0,
+  }));
+}
+
+const CEFR_LEVEL_SET = new Set(['A2', 'B1', 'B2', 'C1+']);
+
+/** 词条 CEFR 分级（A2 | B1 | B2 | C1+），句子卡返回空串。 */
+export function cefrLevelOf(x, freqLookupFn = null) {
+  if (!x || typeof x !== 'object' || x.pos === '句') return '';
+  const explicit = String(x.cefr || '').toUpperCase();
+  if (CEFR_LEVEL_SET.has(explicit)) return explicit;
+  const rank = typeof freqLookupFn === 'function' ? Number(freqLookupFn(x.word)) : Number(x.freqRank);
+  if (Number.isFinite(rank) && rank > 0) {
+    if (rank <= 1500) return 'A2';
+    if (rank <= 4000) return 'B1';
+    if (rank <= 10000) return 'B2';
+    return 'C1+';
+  }
+  const w = String(x.word || '').trim();
+  const pos = String(x.pos || '');
+  if (pos === '专名' || pos === '财经' || w.length >= 10) return 'C1+';
+  if (w.length >= 7 || /\s/.test(w)) return 'B2';
+  if (w.length >= 5) return 'B1';
+  return 'A2';
+}
+
+/** CEFR / 词频金字塔分布（排除句子卡 pos==='句'）。 */
+export function cefrDistribution(list, freqLookupFn = null) {
+  const levels = [
+    { level: 'A2', label: 'A2 基础', count: 0, mastered: 0 },
+    { level: 'B1', label: 'B1 进阶', count: 0, mastered: 0 },
+    { level: 'B2', label: 'B2 高频新闻', count: 0, mastered: 0 },
+    { level: 'C1+', label: 'C1+ 高阶/专名', count: 0, mastered: 0 },
+  ];
+  const idxMap = { A2: 0, B1: 1, B2: 2, 'C1+': 3 };
+  for (const x of Array.isArray(list) ? list : []) {
+    const lvl = cefrLevelOf(x, freqLookupFn);
+    if (!lvl) continue;
+    const b = levels[idxMap[lvl]];
+    b.count += 1;
+    if (x.graduated === true || (Number(x.stability) || 0) >= 21) b.mastered += 1;
+  }
+  return levels;
+}
+

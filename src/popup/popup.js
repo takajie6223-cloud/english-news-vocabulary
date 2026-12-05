@@ -3,6 +3,181 @@ import { streakDays } from '../lib/srs.js'; // 1.7 连续学习天数（与侧�
 
 const $ = (id) => document.getElementById(id);
 
+function applyPopupTheme(mode) {
+  const m = mode === 'dark' || mode === 'light' ? mode : 'auto';
+  if (m === 'auto') document.documentElement.removeAttribute('data-theme');
+  else document.documentElement.setAttribute('data-theme', m);
+}
+
+let popToastTimer = 0;
+function showPopStatus(text, ok = false) {
+  let el = $('pop-toast');
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'pop-toast';
+    el.className = 'pop-toast';
+    el.setAttribute('role', 'alert');
+    const box = document.querySelector('.box');
+    const stats = box && box.querySelector('.stats');
+    if (box && stats) box.insertBefore(el, stats);
+    else if (box) box.prepend(el);
+  }
+  el.textContent = String(text || '');
+  el.classList.toggle('ok', !!ok);
+  el.classList.remove('hidden');
+  clearTimeout(popToastTimer);
+  popToastTimer = setTimeout(() => { el.classList.add('hidden'); }, 4500);
+}
+
+function isWebTab(tab) {
+  return !!(tab && tab.id != null && typeof tab.url === 'string' && /^(https?|chrome-extension):/i.test(tab.url));
+}
+
+// —— 当前站点一键启用 / 停用 ——
+let currentSiteStatus = null;
+
+function renderSiteBar(st) {
+  const bar = $('site-bar');
+  const hostEl = $('site-host');
+  const tagEl = $('site-tag');
+  const btn = $('btn-site-toggle');
+  if (!bar || !hostEl || !tagEl || !btn) return;
+  if (!st || !st.supported || !st.origin) {
+    bar.classList.add('hidden');
+    return;
+  }
+  currentSiteStatus = st;
+  hostEl.textContent = st.host || st.origin;
+  hostEl.title = st.origin;
+  bar.dataset.state = st.enabled ? 'on' : 'off';
+  if (st.mode === 'builtin') {
+    tagEl.textContent = '内置已启用';
+    btn.textContent = '在本站停用';
+    btn.classList.remove('enable');
+  } else if (st.mode === 'allSites') {
+    tagEl.textContent = '全站已启用';
+    btn.textContent = '在本站停用';
+    btn.classList.remove('enable');
+  } else if (st.mode === 'user') {
+    tagEl.textContent = '已启用';
+    btn.textContent = '在本站停用';
+    btn.classList.remove('enable');
+  } else if (st.mode === 'disabled') {
+    tagEl.textContent = '已暂停';
+    btn.textContent = '恢复启用';
+    btn.classList.add('enable');
+  } else {
+    tagEl.textContent = '未启用';
+    btn.textContent = '在本站启用';
+    btn.classList.add('enable');
+  }
+  bar.classList.remove('hidden');
+}
+
+async function loadSiteBar() {
+  try {
+    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    if (!tab || !tab.url || !/^https?:/i.test(tab.url)) return;
+    const res = await chrome.runtime.sendMessage({ type: 'GET_SITE_STATUS', url: tab.url });
+    if (res && res.ok) renderSiteBar(res);
+  } catch (_) {}
+}
+
+function setupSiteToggle() {
+  const btn = $('btn-site-toggle');
+  if (!btn) return;
+  btn.addEventListener('click', async () => {
+    const st = currentSiteStatus;
+    if (!st || !st.origin) return;
+    btn.disabled = true;
+    try {
+      if (!st.enabled) {
+        if (st.mode === 'disabled') {
+          const res = await chrome.runtime.sendMessage({ type: 'SET_SITE_DISABLED', origin: st.origin, disabled: false });
+          if (!res || !res.ok) throw new Error((res && res.error) || '恢复失败');
+          showPopStatus(`已恢复 ${st.host} 取词`, true);
+        } else {
+          const pattern = st.origin + '/*';
+          const granted = await chrome.permissions.request({ origins: [pattern] });
+          if (!granted) {
+            showPopStatus('未授予该站点权限');
+            return;
+          }
+          const res = await chrome.runtime.sendMessage({ type: 'REGISTER_SITE', origin: st.origin, pattern });
+          if (!res || !res.ok) throw new Error((res && res.error) || '启用失败');
+          showPopStatus(`已在 ${st.host} 启用，可直接双击取词`, true);
+        }
+      } else if (st.mode === 'user') {
+        const res = await chrome.runtime.sendMessage({ type: 'UNREGISTER_SITE', origin: st.origin });
+        if (!res || !res.ok) throw new Error((res && res.error) || '停用失败');
+        showPopStatus(`已在 ${st.host} 停用`, true);
+      } else {
+        const res = await chrome.runtime.sendMessage({ type: 'SET_SITE_DISABLED', origin: st.origin, disabled: true });
+        if (!res || !res.ok) throw new Error((res && res.error) || '停用失败');
+        showPopStatus(`已在 ${st.host} 暂停取词`, true);
+      }
+      await loadSiteBar();
+    } catch (e) {
+      showPopStatus('操作失败：' + ((e && e.message) || e));
+    } finally {
+      btn.disabled = false;
+    }
+  });
+}
+
+// —— Popup 快捷发音（Edge TTS 优先 + 美/英音 + 本地 speechSynthesis 秒级兜底） ——
+let popupAudio = null;
+async function speakInPopup(text, accent) {
+  const clean = String(text || '').trim();
+  if (!clean) return;
+  if (popupAudio) {
+    try { popupAudio.pause(); } catch (_) {}
+    popupAudio = null;
+  }
+  let settings = null;
+  try { settings = await getSettings(); } catch (_) {}
+  const rate = (settings && Number(settings.ttsRate)) || 1;
+  const wantEdge = !settings || settings.ttsEngine !== 'system';
+  if (wantEdge && typeof Audio !== 'undefined') {
+    try {
+      const res = await chrome.runtime.sendMessage({
+        type: 'EDGE_TTS_SYNTH',
+        text: clean,
+        accent: accent || undefined,
+        rate,
+      });
+      if (res && res.ok && res.dataUrl) {
+        const audio = new Audio(res.dataUrl);
+        popupAudio = audio;
+        await audio.play();
+        return;
+      }
+    } catch (_) {}
+  }
+  try {
+    if (typeof speechSynthesis === 'undefined') return;
+    const u = new SpeechSynthesisUtterance(clean);
+    const wantLang = accent === 'uk' ? /^en[-_]GB/i : /^en[-_]US/i;
+    const voices = speechSynthesis.getVoices();
+    const matched = voices.find((v) => v && wantLang.test(v.lang)) || voices.find((v) => v && /^en/i.test(v.lang));
+    if (matched) u.voice = matched;
+    u.lang = (matched && matched.lang) || (accent === 'uk' ? 'en-GB' : 'en-US');
+    u.rate = 0.95 * rate;
+    if (speechSynthesis.paused) speechSynthesis.resume();
+    speechSynthesis.cancel();
+    speechSynthesis.speak(u);
+  } catch (_) {}
+}
+
+getSettings().then((s) => applyPopupTheme(s && s.themeMode)).catch(() => {});
+if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.onChanged) {
+  chrome.storage.onChanged.addListener((changes, area) => {
+    if (area === 'sync' && changes.settings && changes.settings.newValue) {
+      applyPopupTheme(changes.settings.newValue.themeMode);
+    }
+  });
+}
+
 // 1.6 R4：popup 内 HTML 转义（最近收藏列表动态渲染用）
 function esc(s) {
   return String(s || '')
@@ -26,9 +201,7 @@ async function refreshStats() {
       btnReview.textContent = '今日复习完成 ✓';
       btnReview.disabled = true;
     } else if (btnReview) {
-      // R82：due>0 复位分支——R71 起收藏成功即 refreshStats，打开时 due=0 已置完成态，
-      // 同一会话内收藏新词 due 0→1 后按钮需复活（文案/可用态复位到初始「开始复习」口径）
-      btnReview.textContent = '开始复习';
+      btnReview.textContent = dueCount > 0 ? `开始复习 (${dueCount})` : '开始复习';
       btnReview.disabled = false;
     }
   } catch (_) {}
@@ -94,7 +267,7 @@ async function loadRecent() {
     const recent = list
       .slice()
       .sort((a, b) => (b.updatedAt || b.createdAt || 0) - (a.updatedAt || a.createdAt || 0))
-      .slice(0, 5);
+      .slice(0, 3);
     box.classList.remove('hidden');
     if (!recent.length) {
       ul.innerHTML = '<li class="recent-empty">还没有收藏，去文章里双击单词试试</li>';
@@ -252,6 +425,7 @@ async function setupHighlightToggle() {
       const safePatch = toContentSettings({ ...cur, pageHighlight: box.checked }); // 绝不含 API Key
       const tabs = await chrome.tabs.query({});
       for (const tab of tabs) {
+        if (!isWebTab(tab)) continue;
         chrome.tabs.sendMessage(tab.id, { type: 'SETTINGS_UPDATED', settings: safePatch }).catch(() => {});
       }
     } catch (_) {}
@@ -285,6 +459,7 @@ async function setupDockToggle() {
     try {
       const tabs = await chrome.tabs.query({});
       for (const tab of tabs) {
+        if (!isWebTab(tab)) continue;
         chrome.tabs.sendMessage(tab.id, { type: 'DOCK_VISIBILITY', hidden }).catch(() => {});
       }
     } catch (_) {}
@@ -466,6 +641,10 @@ function setupQuickLookup() {
         lastResult = res;
         showResult(res, Date.now() - t0);
         loadRecentLookups(); // R27：查询成功（SW 已记录历史）→ 重读「最近查词」（R38 起按 persist 开关选 session/local 数据源）
+        // 后台静默预取发音，点 🔊 秒出
+        try {
+          chrome.runtime.sendMessage({ type: 'EDGE_TTS_PREFETCH', text: res.word || raw, accent: 'us' }).catch(() => {});
+        } catch (_) {}
       } else {
         const why = res && res.error ? String(res.error) : '没有查到「' + raw + '」';
         showError('查询失败：' + why);
@@ -504,7 +683,9 @@ function setupQuickLookup() {
         saveBtn.setAttribute('aria-label', '已收藏'); // R163：已收藏态可访问名（aria-label 覆盖文本名，须随态改——见 resetSaveState 上方注）
         // R71：收藏成功即刷新顶部统计与「最近收藏」——R64 后收藏多为两步郑重动作，
         // 同屏「今日 N」徽章/最近列表滞后 1 词（R71 三旅程走查可选候选采纳，2 行零撞锁）
-        refreshStats();
+        loadSiteBar();
+setupSiteToggle();
+refreshStats();
         loadRecent();
       } else {
         saveBtn.disabled = false;
@@ -518,6 +699,14 @@ function setupQuickLookup() {
 
   quickLookupTrigger = doLookup; // R27：把查询入口交给「最近查词」点击复用（同一防连点/loading 链路）
   btn.addEventListener('click', doLookup);
+  $('ql-speak-us')?.addEventListener('click', () => {
+    const w = (lastResult && lastResult.word) || String(input.value || '').trim();
+    if (w) speakInPopup(w, 'us');
+  });
+  $('ql-speak-uk')?.addEventListener('click', () => {
+    const w = (lastResult && lastResult.word) || String(input.value || '').trim();
+    if (w) speakInPopup(w, 'uk');
+  });
   input.addEventListener('keydown', (e) => {
     if (e.key === 'Enter') {
       e.preventDefault();
@@ -563,8 +752,29 @@ $('btn-panel').addEventListener('click', async () => {
     await chrome.runtime.sendMessage({ type: 'OPEN_SIDEPANEL' });
     window.close();
   } catch (_) {
-    alert(OPEN_PANEL_FAIL_MSG);
+    showPopStatus(OPEN_PANEL_FAIL_MSG);
   }
+});
+
+$('btn-companion')?.addEventListener('click', async () => {
+  try {
+    await chrome.runtime.sendMessage({ type: 'OPEN_SIDEPANEL' });
+  } catch (_) {
+    showPopStatus(OPEN_PANEL_FAIL_MSG);
+    return;
+  }
+  for (let attempt = 0; attempt <= RV_REVIEW_MODE_RETRY_MAX; attempt++) {
+    try {
+      await chrome.runtime.sendMessage({ type: 'OPEN_COMPANION_TAB' });
+      window.close();
+      return;
+    } catch (_) {
+      if (attempt < RV_REVIEW_MODE_RETRY_MAX) {
+        await new Promise((r) => setTimeout(r, RV_REVIEW_MODE_RETRY_MS));
+      }
+    }
+  }
+  window.close();
 });
 
 // R132（v1.132.0，R101 SW 侧 rvSendReviewModeWithRetry 同构平移·F94-1 popup 侧）：
@@ -599,19 +809,56 @@ $('btn-review').addEventListener('click', async () => {
   try {
     await chrome.runtime.sendMessage({ type: 'OPEN_SIDEPANEL' });
   } catch (_) {
-    alert(OPEN_PANEL_FAIL_MSG);
+    showPopStatus(OPEN_PANEL_FAIL_MSG);
     return;
   }
   const delivered = await rvSendReviewModeWithRetry();
   if (!delivered) {
-    alert(REVIEW_MODE_FAIL_MSG);
-    return; // popup 保持打开供用户重试（R91 口感）
+    showPopStatus(REVIEW_MODE_FAIL_MSG);
+    return;
   }
   window.close();
 });
 
 $('btn-options').addEventListener('click', () => {
   chrome.runtime.openOptionsPage();
+});
+
+async function refreshLiveCapBtn() {
+  const btn = $('btn-livecap');
+  if (!btn) return;
+  try {
+    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    const res = await chrome.runtime.sendMessage({ type: 'LIVE_CAP_STATUS' });
+    const activeHere = !!(res?.ok && res.session?.active && tab && res.session.tabId === tab.id);
+    btn.dataset.active = activeHere ? '1' : '0';
+    btn.textContent = activeHere ? '⏹ 关闭字幕' : '🎙 实时字幕';
+  } catch { /* ignore */ }
+}
+
+$('btn-livecap')?.addEventListener('click', async () => {
+  const btn = $('btn-livecap');
+  const errEl = $('livecap-err');
+  if (errEl) { errEl.textContent = ''; errEl.classList.add('hidden'); }
+  btn.disabled = true;
+  try {
+    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    if (!tab?.id) throw new Error('未找到活动标签页');
+    const isStop = btn.dataset.active === '1';
+    const res = await chrome.runtime.sendMessage(
+      isStop ? { type: 'LIVE_CAP_STOP' } : { type: 'LIVE_CAP_START', tabId: tab.id }
+    );
+    if (!res?.ok) throw new Error(res?.error || '实时字幕切换失败');
+    await refreshLiveCapBtn();
+    window.close();
+  } catch (e) {
+    if (errEl) {
+      errEl.textContent = e?.message || String(e);
+      errEl.classList.remove('hidden');
+    }
+  } finally {
+    btn.disabled = false;
+  }
 });
 
 // R17 清理：移除旧的新闻站直达入口按钮及其处理器——插件早已是通用新闻工具，
@@ -627,7 +874,10 @@ $('btn-epub').addEventListener('click', () => {
   window.close();
 });
 
+loadSiteBar();
+setupSiteToggle();
 refreshStats();
+refreshLiveCapBtn();
 loadRecent(); // 1.6 R4：最近收藏列表
 loadStreakLine(); // 1.7：连续天数 · 毕业词
 setupHighlightToggle(); // R11：页内生词荧光开关（saveSettings + 广播，与 options 同链路）

@@ -1,0 +1,3416 @@
+{
+  "v": 1,
+  "e": {
+    "ngl": {
+      "w": "NGL",
+      "zh": "说实话；不骗你（not gonna lie）",
+      "en": "not gonna lie",
+      "pos": "slang",
+      "register": "slang",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "iykyk": {
+      "w": "IYKYK",
+      "zh": "懂的都懂（if you know, you know）",
+      "en": "if you know, you know",
+      "pos": "slang",
+      "register": "slang",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "imo": {
+      "w": "IMO",
+      "zh": "依我看；我个人认为（in my opinion）",
+      "en": "in my opinion",
+      "pos": "abbr.",
+      "register": "abbr",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "imho": {
+      "w": "IMHO",
+      "zh": "恕我直言；个人拙见（in my humble opinion）",
+      "en": "in my humble opinion",
+      "pos": "abbr.",
+      "register": "abbr",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "tldr": {
+      "w": "TL;DR",
+      "zh": "长话短说；太长不看版总结（too long; didn't read）",
+      "en": "too long; didn't read (summary)",
+      "pos": "abbr.",
+      "register": "abbr",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "tl;dr": {
+      "w": "TL;DR",
+      "zh": "长话短说；太长不看版总结",
+      "en": "too long; didn't read",
+      "pos": "abbr.",
+      "register": "abbr",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "fomo": {
+      "w": "FOMO",
+      "zh": "错失恐惧症；怕错过热门行情/机会（fear of missing out）",
+      "en": "fear of missing out",
+      "pos": "abbr.",
+      "register": "abbr",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "lgtm": {
+      "w": "LGTM",
+      "zh": "我看行；代码/方案通过（looks good to me）",
+      "en": "looks good to me",
+      "pos": "abbr.",
+      "register": "abbr",
+      "contexts": [
+        "tech",
+        "news",
+        "tweet"
+      ]
+    },
+    "idk": {
+      "w": "IDK",
+      "zh": "我不知道（I don't know）",
+      "en": "I don't know",
+      "pos": "abbr.",
+      "register": "abbr",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "smh": {
+      "w": "SMH",
+      "zh": "无语；摇头叹气（shaking my head）",
+      "en": "shaking my head",
+      "pos": "slang",
+      "register": "slang",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "tbh": {
+      "w": "TBH",
+      "zh": "坦白说；老实讲（to be honest）",
+      "en": "to be honest",
+      "pos": "abbr.",
+      "register": "abbr",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "fyi": {
+      "w": "FYI",
+      "zh": "供参考；顺便告知（for your information）",
+      "en": "for your information",
+      "pos": "abbr.",
+      "register": "abbr",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "afaik": {
+      "w": "AFAIK",
+      "zh": "据我所知（as far as I know）",
+      "en": "as far as I know",
+      "pos": "abbr.",
+      "register": "abbr",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "iirc": {
+      "w": "IIRC",
+      "zh": "如果我没记错的话（if I recall correctly）",
+      "en": "if I recall correctly",
+      "pos": "abbr.",
+      "register": "abbr",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "irl": {
+      "w": "IRL",
+      "zh": "现实生活中；线下（in real life）",
+      "en": "in real life",
+      "pos": "abbr.",
+      "register": "abbr",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "ama": {
+      "w": "AMA",
+      "zh": "有问必答（ask me anything）",
+      "en": "ask me anything",
+      "pos": "abbr.",
+      "register": "abbr",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "til": {
+      "w": "TIL",
+      "zh": "今天才知道（today I learned）",
+      "en": "today I learned",
+      "pos": "abbr.",
+      "register": "abbr",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "ftfy": {
+      "w": "FTFY",
+      "zh": "帮你改好了（含吐槽/玩梗）（fixed that for you）",
+      "en": "fixed that for you",
+      "pos": "slang",
+      "register": "slang",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "icymi": {
+      "w": "ICYMI",
+      "zh": "如果你错过了；前情提要（in case you missed it）",
+      "en": "in case you missed it",
+      "pos": "abbr.",
+      "register": "abbr",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "ikr": {
+      "w": "IKR",
+      "zh": "可不是嘛；谁说不是呢（I know, right?）",
+      "en": "I know, right?",
+      "pos": "slang",
+      "register": "slang",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "wdym": {
+      "w": "WDYM",
+      "zh": "你什么意思？（what do you mean）",
+      "en": "what do you mean",
+      "pos": "abbr.",
+      "register": "abbr",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "wyd": {
+      "w": "WYD",
+      "zh": "在干嘛？（what you doing）",
+      "en": "what are you doing",
+      "pos": "abbr.",
+      "register": "abbr",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "nvm": {
+      "w": "NVM",
+      "zh": "算了；当我没说（never mind）",
+      "en": "never mind",
+      "pos": "abbr.",
+      "register": "abbr",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "fr": {
+      "w": "FR",
+      "zh": "真的；认真的（for real）",
+      "en": "for real",
+      "pos": "slang",
+      "register": "slang",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "frfr": {
+      "w": "FRFR",
+      "zh": "千真万确；说真的（for real for real）",
+      "en": "for real for real",
+      "pos": "slang",
+      "register": "slang",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "ong": {
+      "w": "ONG",
+      "zh": "我发誓；真的（on God）",
+      "en": "on God; honestly",
+      "pos": "slang",
+      "register": "slang",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "deadass": {
+      "w": "deadass",
+      "zh": "认真的；说真的；毫不开玩笑",
+      "en": "genuinely; seriously",
+      "pos": "slang",
+      "register": "slang",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "lowkey": {
+      "w": "lowkey",
+      "zh": "有点；暗暗地；低调地",
+      "en": "quietly; somewhat; secretly",
+      "pos": "slang",
+      "register": "slang",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "highkey": {
+      "w": "highkey",
+      "zh": "非常；明目张胆地；超级",
+      "en": "very; openly; intensely",
+      "pos": "slang",
+      "register": "slang",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "rn": {
+      "w": "RN",
+      "zh": "眼下；此刻（right now）",
+      "en": "right now",
+      "pos": "abbr.",
+      "register": "abbr",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "brb": {
+      "w": "BRB",
+      "zh": "马上回来（be right back）",
+      "en": "be right back",
+      "pos": "abbr.",
+      "register": "abbr",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "afk": {
+      "w": "AFK",
+      "zh": "暂离键盘；人不在电脑前（away from keyboard）",
+      "en": "away from keyboard",
+      "pos": "abbr.",
+      "register": "abbr",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "gg": {
+      "w": "GG",
+      "zh": "打得好；或指局势已定/凉了（good game）",
+      "en": "good game; it's over",
+      "pos": "slang",
+      "register": "slang",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "ggwp": {
+      "w": "GGWP",
+      "zh": "打得好，配合/发挥精彩（good game, well played）",
+      "en": "good game, well played",
+      "pos": "slang",
+      "register": "slang",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "wp": {
+      "w": "WP",
+      "zh": "打得好；漂亮的操作（well played）",
+      "en": "well played",
+      "pos": "slang",
+      "register": "slang",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "glhf": {
+      "w": "GLHF",
+      "zh": "祝好运玩得开心（good luck, have fun）",
+      "en": "good luck, have fun",
+      "pos": "abbr.",
+      "register": "abbr",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "nt": {
+      "w": "NT",
+      "zh": "好尝试；差点就成了（nice try）",
+      "en": "nice try",
+      "pos": "slang",
+      "register": "slang",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "o7": {
+      "w": "o7",
+      "zh": "敬礼（象形颜文字，致敬/告别）",
+      "en": "salute emoticon",
+      "pos": "emote",
+      "register": "emote",
+      "contexts": [
+        "twitch",
+        "youtube"
+      ]
+    },
+    "pog": {
+      "w": "Pog",
+      "zh": "太牛了；兴奋；惊叹（Twitch 经典情绪梗）",
+      "en": "awesome; exciting (Twitch emote)",
+      "pos": "emote",
+      "register": "emote",
+      "contexts": [
+        "twitch",
+        "youtube"
+      ]
+    },
+    "poggers": {
+      "w": "Poggers",
+      "zh": "绝了；太秀了（兴奋欢呼）",
+      "en": "amazing; hype (Twitch emote)",
+      "pos": "emote",
+      "register": "emote",
+      "contexts": [
+        "twitch",
+        "youtube"
+      ]
+    },
+    "kekw": {
+      "w": "KEKW",
+      "zh": "狂笑不止；哈哈大笑（Twitch 魔性大笑表情）",
+      "en": "hysterical laughter (Twitch emote)",
+      "pos": "emote",
+      "register": "emote",
+      "contexts": [
+        "twitch",
+        "youtube"
+      ]
+    },
+    "pepega": {
+      "w": "Pepega",
+      "zh": "傻瓜操作；憨憨时刻（Twitch 调侃笨拙）",
+      "en": "silly or foolish play (Twitch emote)",
+      "pos": "emote",
+      "register": "emote",
+      "contexts": [
+        "twitch",
+        "youtube"
+      ]
+    },
+    "monkas": {
+      "w": "monkaS",
+      "zh": "捏把汗；极度紧张（Twitch 冒汗青蛙表情）",
+      "en": "anxious; sweating nervously (Twitch emote)",
+      "pos": "emote",
+      "register": "emote",
+      "contexts": [
+        "twitch",
+        "youtube"
+      ]
+    },
+    "monkaw": {
+      "w": "monkaW",
+      "zh": "超紧张；大危机（monkaS 放大版）",
+      "en": "intense anxiety or shock (Twitch emote)",
+      "pos": "emote",
+      "register": "emote",
+      "contexts": [
+        "twitch",
+        "youtube"
+      ]
+    },
+    "omegalul": {
+      "w": "OMEGALUL",
+      "zh": "笑死；笑到裂开（Twitch 夸张大笑）",
+      "en": "laughing extremely hard (Twitch emote)",
+      "pos": "emote",
+      "register": "emote",
+      "contexts": [
+        "twitch",
+        "youtube"
+      ]
+    },
+    "sadge": {
+      "w": "Sadge",
+      "zh": "悲伤蛙；好难过/太惨了（Twitch 丧系表情）",
+      "en": "sad; disappointed (Twitch emote)",
+      "pos": "emote",
+      "register": "emote",
+      "contexts": [
+        "twitch",
+        "youtube"
+      ]
+    },
+    "copium": {
+      "w": "copium",
+      "zh": "精神胜利药；强行挽尊/自我安慰（cope + opium）",
+      "en": "rationalization to cope with loss or failure",
+      "pos": "slang",
+      "register": "slang",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "hopium": {
+      "w": "hopium",
+      "zh": "盲目乐观药；幻想能翻盘（hope + opium）",
+      "en": "irrational optimism",
+      "pos": "slang",
+      "register": "slang",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "lul": {
+      "w": "LUL",
+      "zh": "哈哈大笑（Twitch 经典大笑表情）",
+      "en": "laughing out loud (Twitch emote)",
+      "pos": "emote",
+      "register": "emote",
+      "contexts": [
+        "twitch",
+        "youtube"
+      ]
+    },
+    "kappa": {
+      "w": "Kappa",
+      "zh": "反讽；开玩笑的（Twitch 经典反话狗头表情）",
+      "en": "sarcasm or irony marker (Twitch emote)",
+      "pos": "emote",
+      "register": "emote",
+      "contexts": [
+        "twitch",
+        "youtube"
+      ]
+    },
+    "biblethump": {
+      "w": "BibleThump",
+      "zh": "泪流满面；感人/哭哭（Twitch 哭泣表情）",
+      "en": "crying; emotional (Twitch emote)",
+      "pos": "emote",
+      "register": "emote",
+      "contexts": [
+        "twitch",
+        "youtube"
+      ]
+    },
+    "residentsleeper": {
+      "w": "ResidentSleeper",
+      "zh": "无聊到睡着（Twitch 睡觉嘲讽表情）",
+      "en": "boring; falling asleep (Twitch emote)",
+      "pos": "emote",
+      "register": "emote",
+      "contexts": [
+        "twitch",
+        "youtube"
+      ]
+    },
+    "4head": {
+      "w": "4Head",
+      "zh": "傻笑；强行讲冷笑话（Twitch 表情）",
+      "en": "silly laugh or obvious advice (Twitch emote)",
+      "pos": "emote",
+      "register": "emote",
+      "contexts": [
+        "twitch",
+        "youtube"
+      ]
+    },
+    "catjam": {
+      "w": "catJAM",
+      "zh": "猫猫点头摇摆；BGM 太带感了（7TV/BTTV 表情）",
+      "en": "vibing to music (7TV/BTTV emote)",
+      "pos": "emote",
+      "register": "emote",
+      "contexts": [
+        "twitch",
+        "youtube"
+      ]
+    },
+    "aware": {
+      "w": "Aware",
+      "zh": "细思极恐；突然意识到大事不妙（Twitch/7TV 表情）",
+      "en": "sudden ominous realization (7TV emote)",
+      "pos": "emote",
+      "register": "emote",
+      "contexts": [
+        "twitch",
+        "youtube"
+      ]
+    },
+    "clueless": {
+      "w": "Clueless",
+      "zh": "毫不知情；马上要出糗了还不知（Twitch 表情）",
+      "en": "oblivious before disaster (7TV emote)",
+      "pos": "emote",
+      "register": "emote",
+      "contexts": [
+        "twitch",
+        "youtube"
+      ]
+    },
+    "gigachad": {
+      "w": "GigaChad",
+      "zh": "真男人；霸气大佬（梗图/表情）",
+      "en": "ultra-confident admirable figure",
+      "pos": "emote",
+      "register": "emote",
+      "contexts": [
+        "twitch",
+        "youtube"
+      ]
+    },
+    "pausechamp": {
+      "w": "PauseChamp",
+      "zh": "屏息以待；等一个大反转/结果（Twitch 表情）",
+      "en": "waiting in suspense (Twitch emote)",
+      "pos": "emote",
+      "register": "emote",
+      "contexts": [
+        "twitch",
+        "youtube"
+      ]
+    },
+    "weirdchamp": {
+      "w": "WeirdChamp",
+      "zh": "有点怪/尴尬；下头（Twitch 表情）",
+      "en": "awkward or cringe reaction (Twitch emote)",
+      "pos": "emote",
+      "register": "emote",
+      "contexts": [
+        "twitch",
+        "youtube"
+      ]
+    },
+    "hype": {
+      "w": "hype",
+      "zh": "热度；炒作；让人兴奋期待",
+      "en": "intense excitement or promotion",
+      "pos": "slang",
+      "register": "slang",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "goat": {
+      "w": "GOAT",
+      "zh": "史上最佳（greatest of all time）",
+      "en": "greatest of all time",
+      "pos": "abbr.",
+      "register": "abbr",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "op": {
+      "w": "OP",
+      "zh": "原帖作者（original poster）；或游戏里数值过强（overpowered）",
+      "en": "original poster / overpowered",
+      "pos": "abbr.",
+      "register": "abbr",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "nerf": {
+      "w": "nerf",
+      "zh": "削弱（游戏角色/机制，或引申为功能减弱）",
+      "en": "weaken or reduce effectiveness",
+      "pos": "slang",
+      "register": "slang",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "buff": {
+      "w": "buff",
+      "zh": "加强；增益效果",
+      "en": "strengthen or enhance",
+      "pos": "slang",
+      "register": "slang",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "meta": {
+      "w": "meta",
+      "zh": "当前版本主流打法/共识；元叙事",
+      "en": "most effective tactics available / self-referential",
+      "pos": "slang",
+      "register": "slang",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "tilted": {
+      "w": "tilted",
+      "zh": "心态崩了；急躁上头",
+      "en": "emotionally frustrated; playing worse from anger",
+      "pos": "slang",
+      "register": "slang",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "malding": {
+      "w": "malding",
+      "zh": "气到秃头；无能狂怒（mad + balding）",
+      "en": "extremely angry (mad + balding)",
+      "pos": "slang",
+      "register": "slang",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "diff": {
+      "w": "diff",
+      "zh": "差距；某位置明显碾压对手（如 jg diff）",
+      "en": "skill difference / outclassed",
+      "pos": "slang",
+      "register": "slang",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "inting": {
+      "w": "inting",
+      "zh": "故意送人头；或操作下饭（intentionally feeding）",
+      "en": "intentionally feeding or throwing recklessly",
+      "pos": "slang",
+      "register": "slang",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "griefing": {
+      "w": "griefing",
+      "zh": "恶意捣乱；坑队友",
+      "en": "intentionally ruining others' experience",
+      "pos": "slang",
+      "register": "slang",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "smurf": {
+      "w": "smurf",
+      "zh": "开小号炸鱼（高段位玩家玩低分段号）",
+      "en": "high-skill player using a low-rank alt account",
+      "pos": "slang",
+      "register": "slang",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "clutch": {
+      "w": "clutch",
+      "zh": "关键时刻顶住压力逆转/救场",
+      "en": "performing decisively under high pressure",
+      "pos": "slang",
+      "register": "slang",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "choke": {
+      "w": "choke",
+      "zh": "关键时刻掉链子；拉胯",
+      "en": "fail under pressure when close to winning",
+      "pos": "slang",
+      "register": "slang",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "carry": {
+      "w": "carry",
+      "zh": "带飞；独自扛起全队输出/局势",
+      "en": "lead a team to victory single-handedly",
+      "pos": "slang",
+      "register": "slang",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "throw": {
+      "w": "throw",
+      "zh": "送局；把稳赢的局面白白葬送",
+      "en": "lose an easily winnable advantage",
+      "pos": "slang",
+      "register": "slang",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "ratio": {
+      "w": "ratio",
+      "zh": "被喷惨了（X 上评论/点赞数压过原帖，表示群体反感）",
+      "en": "reply/quote getting more likes than the original post",
+      "pos": "slang",
+      "register": "slang",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "ratioed": {
+      "w": "ratioed",
+      "zh": "被反向碾压；惨遭群嘲",
+      "en": "outnumbered by critical replies on social media",
+      "pos": "slang",
+      "register": "slang",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "based": {
+      "w": "based",
+      "zh": "有主见；硬气；说得好/不随波逐流",
+      "en": "unapologetically authentic or admirable",
+      "pos": "slang",
+      "register": "slang",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "cringe": {
+      "w": "cringe",
+      "zh": "脚趾抠地；尴尬到令人不适",
+      "en": "embarrassingly awkward",
+      "pos": "slang",
+      "register": "slang",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "mid": {
+      "w": "mid",
+      "zh": "平庸；一般般；不咋地",
+      "en": "mediocre; average",
+      "pos": "slang",
+      "register": "slang",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "bussin": {
+      "w": "bussin",
+      "zh": "贼香；绝了（尤指美食或好作品）",
+      "en": "exceptionally good",
+      "pos": "slang",
+      "register": "slang",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "cap": {
+      "w": "cap",
+      "zh": "吹牛；扯淡；说谎（no cap = 没吹牛/真的）",
+      "en": "lie; exaggeration",
+      "pos": "slang",
+      "register": "slang",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "no cap": {
+      "w": "no cap",
+      "zh": "不吹不黑；真没骗你",
+      "en": "no lie; genuinely",
+      "pos": "slang",
+      "register": "slang",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "bet": {
+      "w": "bet",
+      "zh": "行；没问题；就这么定了",
+      "en": "okay; agreed; for sure",
+      "pos": "slang",
+      "register": "slang",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "sus": {
+      "w": "sus",
+      "zh": "可疑的；有鬼（suspicious）",
+      "en": "suspicious or shady",
+      "pos": "slang",
+      "register": "slang",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "simp": {
+      "w": "simp",
+      "zh": "舔狗；无底线讨好某人/某主播",
+      "en": "overly submissive or infatuated admirer",
+      "pos": "slang",
+      "register": "slang",
+      "contexts": [
+        "twitch",
+        "youtube"
+      ]
+    },
+    "stan": {
+      "w": "stan",
+      "zh": "死忠粉；狂热追星/支持",
+      "en": "obsessive or devoted fan",
+      "pos": "slang",
+      "register": "slang",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "lurk": {
+      "w": "lurk",
+      "zh": "潜水（只看直播/论坛不发言）",
+      "en": "watch or read without participating",
+      "pos": "slang",
+      "register": "slang",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "lurker": {
+      "w": "lurker",
+      "zh": "潜水党；只看不说话的观众",
+      "en": "silent viewer or reader",
+      "pos": "slang",
+      "register": "slang",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "resub": {
+      "w": "resub",
+      "zh": "续订主播频道（resubscribe）",
+      "en": "renewed channel subscription",
+      "pos": "slang",
+      "register": "slang",
+      "contexts": [
+        "twitch",
+        "youtube"
+      ]
+    },
+    "vod": {
+      "w": "VOD",
+      "zh": "直播录像/回放（video on demand）",
+      "en": "recorded stream archive (video on demand)",
+      "pos": "abbr.",
+      "register": "abbr",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "raid": {
+      "w": "raid",
+      "zh": "Twitch 串门导流（主播下播把观众带去另一个直播间）",
+      "en": "send viewers to another streamer's channel",
+      "pos": "slang",
+      "register": "slang",
+      "contexts": [
+        "twitch",
+        "youtube"
+      ]
+    },
+    "vibe": {
+      "w": "vibe",
+      "zh": "氛围；气场；感觉",
+      "en": "mood, atmosphere, or emotional impression",
+      "pos": "slang",
+      "register": "slang",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "vibes": {
+      "w": "vibes",
+      "zh": "氛围感；情绪信号",
+      "en": "overall feeling or atmosphere",
+      "pos": "slang",
+      "register": "slang",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "rizz": {
+      "w": "rizz",
+      "zh": "撩人魅力；社交吸引力（源自 charisma）",
+      "en": "romantic charm or charisma",
+      "pos": "slang",
+      "register": "slang",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "delulu": {
+      "w": "delulu",
+      "zh": "妄想症；想太多（delusional）",
+      "en": "delusional; unrealistically hopeful",
+      "pos": "slang",
+      "register": "slang",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "yap": {
+      "w": "yap",
+      "zh": "唠叨；扯半天没营养的话",
+      "en": "talk excessively or ramble",
+      "pos": "slang",
+      "register": "slang",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "yapping": {
+      "w": "yapping",
+      "zh": "一直叭叭；废话连篇",
+      "en": "rambling endlessly",
+      "pos": "slang",
+      "register": "slang",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "cooked": {
+      "w": "cooked",
+      "zh": "完了；彻底寄了；被拿捏了",
+      "en": "doomed; finished; exhausted",
+      "pos": "slang",
+      "register": "slang",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "let him cook": {
+      "w": "let him cook",
+      "zh": "让他发挥；别打断他秀操作",
+      "en": "let someone execute their plan uninterrupted",
+      "pos": "slang",
+      "register": "slang",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "touch grass": {
+      "w": "touch grass",
+      "zh": "出门呼吸下新鲜空气吧（吐槽人沉迷网络魔怔了）",
+      "en": "go outside and reconnect with reality",
+      "pos": "slang",
+      "register": "slang",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "rent free": {
+      "w": "rent free",
+      "zh": "挥之不去（某人/某事老占着你脑子）",
+      "en": "occupying someone's thoughts constantly",
+      "pos": "slang",
+      "register": "slang",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "gaslight": {
+      "w": "gaslight",
+      "zh": "精神操纵；PUA（让人怀疑自己记忆或判断）",
+      "en": "manipulate someone into doubting their reality",
+      "pos": "slang",
+      "register": "slang",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "dogwhistle": {
+      "w": "dogwhistle",
+      "zh": "政治暗号；表面正常但圈内人懂的暗讽",
+      "en": "coded language aimed at a specific subgroup",
+      "pos": "slang",
+      "register": "slang",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "astroturfing": {
+      "w": "astroturfing",
+      "zh": "水军造势；伪装成民间自发舆论的公关营销",
+      "en": "fake grassroots campaign",
+      "pos": "slang",
+      "register": "slang",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "shill": {
+      "w": "shill",
+      "zh": "托儿；拿钱/利益吹捧某项目的人",
+      "en": "promote something disingenuously for gain",
+      "pos": "slang",
+      "register": "slang",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "fud": {
+      "w": "FUD",
+      "zh": "制造恐慌、不确定性与怀疑的负面舆论（fear, uncertainty, doubt）",
+      "en": "fear, uncertainty, and doubt",
+      "pos": "abbr.",
+      "register": "abbr",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "hodl": {
+      "w": "HODL",
+      "zh": "死拿不卖；长期持有（币圈/散户梗，源自 hold 拼写错）",
+      "en": "hold assets long-term despite volatility",
+      "pos": "slang",
+      "register": "slang",
+      "contexts": [
+        "news",
+        "finance",
+        "tweet"
+      ]
+    },
+    "wagmi": {
+      "w": "WAGMI",
+      "zh": "我们都会成功的（we're all gonna make it）",
+      "en": "we're all gonna make it",
+      "pos": "abbr.",
+      "register": "abbr",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "ngmi": {
+      "w": "NGMI",
+      "zh": "这下悬了；注定要凉（not gonna make it）",
+      "en": "not gonna make it",
+      "pos": "abbr.",
+      "register": "abbr",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "ath": {
+      "w": "ATH",
+      "zh": "历史最高价（all-time high）",
+      "en": "all-time high",
+      "pos": "abbr.",
+      "register": "abbr",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "atl": {
+      "w": "ATL",
+      "zh": "历史最低价（all-time low）",
+      "en": "all-time low",
+      "pos": "abbr.",
+      "register": "abbr",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "btfd": {
+      "w": "BTFD",
+      "zh": "逢低大买；抄底（buy the fucking dip）",
+      "en": "buy the dip",
+      "pos": "abbr.",
+      "register": "abbr",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "dyor": {
+      "w": "DYOR",
+      "zh": "自行研判；风险自担（do your own research）",
+      "en": "do your own research",
+      "pos": "abbr.",
+      "register": "abbr",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "nfa": {
+      "w": "NFA",
+      "zh": "非投资建议（not financial advice）",
+      "en": "not financial advice",
+      "pos": "abbr.",
+      "register": "abbr",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "bagholder": {
+      "w": "bagholder",
+      "zh": "高位接盘侠；套牢股东",
+      "en": "investor left holding worthless or plummeting assets",
+      "pos": "slang",
+      "register": "slang",
+      "contexts": [
+        "news",
+        "finance",
+        "tweet"
+      ]
+    },
+    "rugpull": {
+      "w": "rugpull",
+      "zh": "卷款跑路；抽梯子砸盘骗局",
+      "en": "abruptly abandon a project and take investors' funds",
+      "pos": "slang",
+      "register": "slang",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "oomf": {
+      "w": "OOMF",
+      "zh": "我的某位互关好友（one of my followers/friends）",
+      "en": "one of my followers / friends",
+      "pos": "abbr.",
+      "register": "abbr",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "qt": {
+      "w": "QT",
+      "zh": "引用转发（quote tweet）；金融语境亦指量化紧缩",
+      "en": "quote tweet / quantitative tightening",
+      "pos": "abbr.",
+      "register": "abbr",
+      "contexts": [
+        "news",
+        "finance",
+        "tweet"
+      ]
+    },
+    "rt": {
+      "w": "RT",
+      "zh": "转发；或表达同意（retweet）",
+      "en": "retweet",
+      "pos": "abbr.",
+      "register": "abbr",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "dm": {
+      "w": "DM",
+      "zh": "私信（direct message）",
+      "en": "direct message",
+      "pos": "abbr.",
+      "register": "abbr",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "mutuals": {
+      "w": "mutuals",
+      "zh": "互关好友（互相关注的人）",
+      "en": "users who follow each other",
+      "pos": "slang",
+      "register": "slang",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "shitpost": {
+      "w": "shitpost",
+      "zh": "整活水贴；无厘头抽象贴",
+      "en": "ironic, absurd, or intentionally low-effort post",
+      "pos": "slang",
+      "register": "slang",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "ragebait": {
+      "w": "ragebait",
+      "zh": "引战帖；故意挑动怒火骗互动的内容",
+      "en": "content designed to provoke outrage for engagement",
+      "pos": "slang",
+      "register": "slang",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "npc": {
+      "w": "NPC",
+      "zh": "复读机/工具人（讽刺人像游戏 NPC 一样没独立思考）",
+      "en": "person perceived as lacking independent thought",
+      "pos": "slang",
+      "register": "slang",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "brainrot": {
+      "w": "brainrot",
+      "zh": "降智内容；看多了脑子变糊的网络烂梗",
+      "en": "mind-numbing online content or slang",
+      "pos": "slang",
+      "register": "slang",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "salty": {
+      "w": "salty",
+      "zh": "酸了；输不起而气急败坏",
+      "en": "bitter, resentful, or upset over a loss",
+      "pos": "slang",
+      "register": "slang",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "tryhard": {
+      "w": "tryhard",
+      "zh": "太拼了；胜负欲过强/卷王",
+      "en": "someone putting in excessive, intense effort",
+      "pos": "slang",
+      "register": "slang",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "ghosted": {
+      "w": "ghosted",
+      "zh": "被已读不回；突然人间蒸发断联",
+      "en": "abruptly ignored without explanation",
+      "pos": "slang",
+      "register": "slang",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "flex": {
+      "w": "flex",
+      "zh": "炫耀；秀肌肉",
+      "en": "show off or boast",
+      "pos": "slang",
+      "register": "slang",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "drip": {
+      "w": "drip",
+      "zh": "穿搭很潮；很有范儿",
+      "en": "stylish appearance or outfit",
+      "pos": "slang",
+      "register": "slang",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "lfg": {
+      "w": "LFG",
+      "zh": "冲呀！或游戏里求组队（let's f***ing go / looking for group）",
+      "en": "let's go! / looking for group",
+      "pos": "abbr.",
+      "register": "abbr",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "tysm": {
+      "w": "TYSM",
+      "zh": "太感谢了（thank you so much）",
+      "en": "thank you so much",
+      "pos": "abbr.",
+      "register": "abbr",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "eli5": {
+      "w": "ELI5",
+      "zh": "用五岁小孩都能听懂的话解释（explain like I'm 5）",
+      "en": "explain like I'm 5 (simple explanation)",
+      "pos": "abbr.",
+      "register": "abbr",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "ymmv": {
+      "w": "YMMV",
+      "zh": "因人而异；仅供参考（your mileage may vary）",
+      "en": "your mileage may vary",
+      "pos": "abbr.",
+      "register": "abbr",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "psa": {
+      "w": "PSA",
+      "zh": "重要提醒；公告（public service announcement）",
+      "en": "public service announcement",
+      "pos": "abbr.",
+      "register": "abbr",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "eta": {
+      "w": "ETA",
+      "zh": "预计到达/完成时间（estimated time of arrival）",
+      "en": "estimated time of arrival",
+      "pos": "abbr.",
+      "register": "abbr",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "eod": {
+      "w": "EOD",
+      "zh": "今天下班前；当日收盘前（end of day）",
+      "en": "end of day",
+      "pos": "abbr.",
+      "register": "abbr",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "yoy": {
+      "w": "YoY",
+      "zh": "同比增长/环比上年（year-over-year）",
+      "en": "year-over-year",
+      "pos": "abbr.",
+      "register": "abbr",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "qoq": {
+      "w": "QoQ",
+      "zh": "季度环比（quarter-over-quarter）",
+      "en": "quarter-over-quarter",
+      "pos": "abbr.",
+      "register": "abbr",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "pmf": {
+      "w": "PMF",
+      "zh": "产品市场契合度（product-market fit）",
+      "en": "product-market fit",
+      "pos": "abbr.",
+      "register": "abbr",
+      "contexts": [
+        "news",
+        "finance",
+        "tweet"
+      ]
+    },
+    "sota": {
+      "w": "SOTA",
+      "zh": "当前最先进水平（state of the art）",
+      "en": "state of the art",
+      "pos": "abbr.",
+      "register": "abbr",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "wip": {
+      "w": "WIP",
+      "zh": "进行中；半成品（work in progress）",
+      "en": "work in progress",
+      "pos": "abbr.",
+      "register": "abbr",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "ptal": {
+      "w": "PTAL",
+      "zh": "请帮忙看看（please take a look）",
+      "en": "please take a look",
+      "pos": "abbr.",
+      "register": "abbr",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "smol": {
+      "w": "smol",
+      "zh": "小小只；萌萌的（small 萌化拼写）",
+      "en": "small and cute",
+      "pos": "slang",
+      "register": "slang",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "unironically": {
+      "w": "unironically",
+      "zh": "认真的；真心地（并非反讽玩梗）",
+      "en": "genuinely; without irony",
+      "pos": "slang",
+      "register": "slang",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "chronically online": {
+      "w": "chronically online",
+      "zh": "重度冲浪；网瘾大到脱离现实",
+      "en": "excessively immersed in internet culture",
+      "pos": "slang",
+      "register": "slang",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "reply guy": {
+      "w": "reply guy",
+      "zh": "强行接茬男；每条都抢着说教/搭讪的人",
+      "en": "person who compulsively replies to posts condescendingly",
+      "pos": "slang",
+      "register": "slang",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "subtweet": {
+      "w": "subtweet",
+      "zh": "阴阳怪气暗讽帖（不点名吐槽）",
+      "en": "indirectly mock someone in a post without naming them",
+      "pos": "slang",
+      "register": "slang",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "banger": {
+      "w": "banger",
+      "zh": "神作；爆款好帖/超燃神曲",
+      "en": "an exceptionally good song or post",
+      "pos": "slang",
+      "register": "slang",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "aura": {
+      "w": "aura",
+      "zh": "气场分；逼格（+1000 aura = 帅炸了）",
+      "en": "coolness or charisma score",
+      "pos": "slang",
+      "register": "slang",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "locked in": {
+      "w": "locked in",
+      "zh": "全神贯注；进入极致专注状态",
+      "en": "completely focused and determined",
+      "pos": "slang",
+      "register": "slang",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "glazing": {
+      "w": "glazing",
+      "zh": "狂吹彩虹屁；过度吹捧/舔",
+      "en": "excessively praising or flattering someone",
+      "pos": "slang",
+      "register": "slang",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "glaze": {
+      "w": "glaze",
+      "zh": "吹捧；盲目夸赞",
+      "en": "over-praise someone",
+      "pos": "slang",
+      "register": "slang",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "grifter": {
+      "w": "grifter",
+      "zh": "割韭菜骗子；靠煽动情绪牟利的人",
+      "en": "opportunist scammer or disingenuous pundit",
+      "pos": "slang",
+      "register": "slang",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "grift": {
+      "w": "grift",
+      "zh": "圈钱套路；消费流量的骗局",
+      "en": "petty swindle or dishonest scheme",
+      "pos": "slang",
+      "register": "slang",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "echo chamber": {
+      "w": "echo chamber",
+      "zh": "回音室；信息茧房（只听同温层观点）",
+      "en": "environment where only reinforcing beliefs are heard",
+      "pos": "slang",
+      "register": "slang",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "hot take": {
+      "w": "hot take",
+      "zh": "暴论；博眼球的争议性快评",
+      "en": "provocative or hasty commentary",
+      "pos": "slang",
+      "register": "slang",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "doomscrolling": {
+      "w": "doomscrolling",
+      "zh": "停不下来地刷坏消息；越刷越焦虑",
+      "en": "compulsively reading bad news online",
+      "pos": "slang",
+      "register": "slang",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "shadowban": {
+      "w": "shadowban",
+      "zh": "限流暗封（不通知但别人看不到你的帖）",
+      "en": "quietly hide or throttle a user's posts",
+      "pos": "slang",
+      "register": "slang",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "doxxing": {
+      "w": "doxxing",
+      "zh": "人肉开盒；恶意曝光他人隐私",
+      "en": "publishing private personal info maliciously",
+      "pos": "slang",
+      "register": "slang",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "brigading": {
+      "w": "brigading",
+      "zh": "组团冲塔；有组织地刷差评/围攻某帖",
+      "en": "coordinated group harassment or vote manipulation",
+      "pos": "slang",
+      "register": "slang",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "sealioning": {
+      "w": "sealioning",
+      "zh": "装礼貌杠精；假装诚恳却反复纠缠要证据",
+      "en": "harassing via bad-faith polite demands for evidence",
+      "pos": "slang",
+      "register": "slang",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "whataboutism": {
+      "w": "whataboutism",
+      "zh": "比烂话术；转移焦点反问“那某方怎么不提”",
+      "en": "deflecting criticism by pointing to another issue",
+      "pos": "slang",
+      "register": "slang",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "strawman": {
+      "w": "strawman",
+      "zh": "稻草人谬误；歪曲对方观点再加以批驳",
+      "en": "misrepresenting an argument to defeat it easily",
+      "pos": "slang",
+      "register": "slang",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "steelman": {
+      "w": "steelman",
+      "zh": "钢铁人论证；把对方观点往最强方向帮着补全再回应",
+      "en": "addressing the strongest possible version of an opponent's point",
+      "pos": "slang",
+      "register": "slang",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "virtue signaling": {
+      "w": "virtue signaling",
+      "zh": "立道德人设；光喊口号彰显正义感",
+      "en": "publicly expressing moral outrage mainly to look virtuous",
+      "pos": "slang",
+      "register": "slang",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "gatekeep": {
+      "w": "gatekeep",
+      "zh": "画圈排外；阻止新手入坑/独占资源",
+      "en": "restrict access to a hobby, community, or info",
+      "pos": "slang",
+      "register": "slang",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "red flag": {
+      "w": "red flag",
+      "zh": "危险信号；雷区预警",
+      "en": "warning sign of trouble or toxicity",
+      "pos": "slang",
+      "register": "slang",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "green flag": {
+      "w": "green flag",
+      "zh": "加分项；靠谱的好信号",
+      "en": "positive sign of trustworthiness",
+      "pos": "slang",
+      "register": "slang",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "ick": {
+      "w": "ick",
+      "zh": "瞬间下头；莫名其妙的嫌弃感",
+      "en": "sudden feeling of disgust or turn-off",
+      "pos": "slang",
+      "register": "slang",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "ate": {
+      "w": "ate",
+      "zh": "稳稳拿捏；表现惊艳（left no crumbs = 完美发挥）",
+      "en": "performed exceptionally well",
+      "pos": "slang",
+      "register": "slang",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "slay": {
+      "w": "slay",
+      "zh": "绝了；杀疯了；状态满分",
+      "en": "do amazingly well; impress everyone",
+      "pos": "slang",
+      "register": "slang",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "jomo": {
+      "w": "JOMO",
+      "zh": "错过反而开心（joy of missing out）",
+      "en": "joy of missing out",
+      "pos": "abbr.",
+      "register": "abbr",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "oob": {
+      "w": "OOB",
+      "zh": "开箱即用（out of the box）",
+      "en": "out of the box",
+      "pos": "abbr.",
+      "register": "abbr",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "ooo": {
+      "w": "OOO",
+      "zh": "不在办公室/休假中（out of office）",
+      "en": "out of office",
+      "pos": "abbr.",
+      "register": "abbr",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "wfh": {
+      "w": "WFH",
+      "zh": "居家办公（work from home）",
+      "en": "work from home",
+      "pos": "abbr.",
+      "register": "abbr",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "rto": {
+      "w": "RTO",
+      "zh": "重返办公室（return to office）",
+      "en": "return to office",
+      "pos": "abbr.",
+      "register": "abbr",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "nda": {
+      "w": "NDA",
+      "zh": "保密协议（non-disclosure agreement）",
+      "en": "non-disclosure agreement",
+      "pos": "abbr.",
+      "register": "abbr",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "tbd": {
+      "w": "TBD",
+      "zh": "待定（to be determined）",
+      "en": "to be determined",
+      "pos": "abbr.",
+      "register": "abbr",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "tba": {
+      "w": "TBA",
+      "zh": "待公布（to be announced）",
+      "en": "to be announced",
+      "pos": "abbr.",
+      "register": "abbr",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "asap": {
+      "w": "ASAP",
+      "zh": "尽快（as soon as possible）",
+      "en": "as soon as possible",
+      "pos": "abbr.",
+      "register": "abbr",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "anon": {
+      "w": "anon",
+      "zh": "匿名网友；圈内无名路人",
+      "en": "anonymous user",
+      "pos": "slang",
+      "register": "slang",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "burner": {
+      "w": "burner",
+      "zh": "小号；一次性匿名账号（burner account）",
+      "en": "anonymous secondary account",
+      "pos": "slang",
+      "register": "slang",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "lore": {
+      "w": "lore",
+      "zh": "前世今生背景故事；圈内典故",
+      "en": "backstory or canon history",
+      "pos": "slang",
+      "register": "slang",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "feelsbadman": {
+      "w": "FeelsBadMan",
+      "zh": "难受香菇；好扎心（Twitch 悲伤青蛙梗）",
+      "en": "expression of sadness or regret (Twitch emote)",
+      "pos": "emote",
+      "register": "emote",
+      "contexts": [
+        "twitch",
+        "youtube"
+      ]
+    },
+    "feelsgoodman": {
+      "w": "FeelsGoodMan",
+      "zh": "舒坦；真爽（Twitch 微笑青蛙梗）",
+      "en": "expression of satisfaction (Twitch emote)",
+      "pos": "emote",
+      "register": "emote",
+      "contexts": [
+        "twitch",
+        "youtube"
+      ]
+    },
+    "pepehands": {
+      "w": "PepeHands",
+      "zh": "捂脸大哭；太痛了（Twitch 表情）",
+      "en": "crying / emotional sadness (Twitch emote)",
+      "pos": "emote",
+      "register": "emote",
+      "contexts": [
+        "twitch",
+        "youtube"
+      ]
+    },
+    "pogchamp": {
+      "w": "PogChamp",
+      "zh": "震撼全场；太神啦（Twitch 经典表情）",
+      "en": "shock and hype (Twitch emote)",
+      "pos": "emote",
+      "register": "emote",
+      "contexts": [
+        "twitch",
+        "youtube"
+      ]
+    },
+    "jebaited": {
+      "w": "Jebaited",
+      "zh": "上套了；被钓鱼骗到了（Twitch 表情）",
+      "en": "tricked or baited (Twitch emote)",
+      "pos": "emote",
+      "register": "emote",
+      "contexts": [
+        "twitch",
+        "youtube"
+      ]
+    },
+    "trihard": {
+      "w": "TriHard",
+      "zh": "冲呀/兴奋刷屏（Twitch 表情）",
+      "en": "hype spam emote (Twitch emote)",
+      "pos": "emote",
+      "register": "emote",
+      "contexts": [
+        "twitch",
+        "youtube"
+      ]
+    },
+    "ez": {
+      "w": "EZ",
+      "zh": "太轻松；简简单单（easy）",
+      "en": "easy; effortless win",
+      "pos": "slang",
+      "register": "slang",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "ff": {
+      "w": "FF",
+      "zh": "投降；下一把（forfeit）",
+      "en": "forfeit; surrender",
+      "pos": "abbr.",
+      "register": "abbr",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "ff15": {
+      "w": "FF15",
+      "zh": "15 分钟直接投降（游戏里逆风放弃）",
+      "en": "surrender at 15 minutes",
+      "pos": "slang",
+      "register": "slang",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "rng": {
+      "w": "RNG",
+      "zh": "看脸；随机机制（random number generator）",
+      "en": "randomness / luck",
+      "pos": "abbr.",
+      "register": "abbr",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "subathon": {
+      "w": "subathon",
+      "zh": "订阅续命马拉松直播（每多一个订阅延长直播时长）",
+      "en": "stream extended by viewer subscriptions",
+      "pos": "slang",
+      "register": "slang",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "tts": {
+      "w": "TTS",
+      "zh": "语音播报弹幕（text-to-speech）",
+      "en": "text-to-speech",
+      "pos": "abbr.",
+      "register": "abbr",
+      "contexts": [
+        "twitch",
+        "youtube"
+      ]
+    },
+    "backseating": {
+      "w": "backseating",
+      "zh": "指手画脚教主播玩（弹幕云指导）",
+      "en": "giving unsolicited advice to a streamer",
+      "pos": "slang",
+      "register": "slang",
+      "contexts": [
+        "twitch",
+        "youtube"
+      ]
+    },
+    "stream sniping": {
+      "w": "stream sniping",
+      "zh": "看直播狙击/窥屏抓主播",
+      "en": "using a streamer's live feed to gain an advantage",
+      "pos": "slang",
+      "register": "slang",
+      "contexts": [
+        "twitch",
+        "youtube"
+      ]
+    },
+    "w": {
+      "w": "W",
+      "zh": "赢麻了；漂亮；好评（win）",
+      "en": "win; success",
+      "pos": "slang",
+      "register": "slang",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "l": {
+      "w": "L",
+      "zh": "翻车了；丢人；吃瘪（loss）",
+      "en": "loss; failure",
+      "pos": "slang",
+      "register": "slang",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "modcheck": {
+      "w": "modCheck",
+      "zh": "房管人呢？/ 东张西望找不到重点（Twitch 表情）",
+      "en": "looking around confusedly (7TV/Twitch emote)",
+      "pos": "emote",
+      "register": "emote",
+      "contexts": [
+        "twitch",
+        "youtube"
+      ]
+    },
+    "mom": {
+      "w": "MoM",
+      "zh": "环比上月（month-over-month）",
+      "en": "month-over-month",
+      "pos": "abbr.",
+      "register": "abbr",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "ytd": {
+      "w": "YTD",
+      "zh": "年初至今（year-to-date）",
+      "en": "year-to-date",
+      "pos": "abbr.",
+      "register": "abbr",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "cagr": {
+      "w": "CAGR",
+      "zh": "复合年增长率（compound annual growth rate）",
+      "en": "compound annual growth rate",
+      "pos": "abbr.",
+      "register": "abbr",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "ebitda": {
+      "w": "EBITDA",
+      "zh": "息税折旧摊销前利润",
+      "en": "earnings before interest, taxes, depreciation, and amortization",
+      "pos": "abbr.",
+      "register": "abbr",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "eps": {
+      "w": "EPS",
+      "zh": "每股收益（earnings per share）",
+      "en": "earnings per share",
+      "pos": "abbr.",
+      "register": "abbr",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "ipo": {
+      "w": "IPO",
+      "zh": "首次公开募股上市（initial public offering）",
+      "en": "initial public offering",
+      "pos": "abbr.",
+      "register": "abbr",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "spac": {
+      "w": "SPAC",
+      "zh": "特殊目的收购公司（借壳上市工具）",
+      "en": "special purpose acquisition company",
+      "pos": "abbr.",
+      "register": "abbr",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "m&a": {
+      "w": "M&A",
+      "zh": "兼并与收购（mergers and acquisitions）",
+      "en": "mergers and acquisitions",
+      "pos": "abbr.",
+      "register": "abbr",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "lbo": {
+      "w": "LBO",
+      "zh": "杠杆收购（leveraged buyout）",
+      "en": "leveraged buyout",
+      "pos": "abbr.",
+      "register": "abbr",
+      "contexts": [
+        "news",
+        "finance",
+        "tweet"
+      ]
+    },
+    "aum": {
+      "w": "AUM",
+      "zh": "资产管理规模（assets under management）",
+      "en": "assets under management",
+      "pos": "abbr.",
+      "register": "abbr",
+      "contexts": [
+        "news",
+        "finance",
+        "tweet"
+      ]
+    },
+    "nav": {
+      "w": "NAV",
+      "zh": "资产净值（net asset value）",
+      "en": "net asset value",
+      "pos": "abbr.",
+      "register": "abbr",
+      "contexts": [
+        "news",
+        "finance",
+        "tweet"
+      ]
+    },
+    "etf": {
+      "w": "ETF",
+      "zh": "交易所交易基金",
+      "en": "exchange-traded fund",
+      "pos": "abbr.",
+      "register": "abbr",
+      "contexts": [
+        "news",
+        "finance",
+        "tweet"
+      ]
+    },
+    "esg": {
+      "w": "ESG",
+      "zh": "环境、社会与公司治理评级",
+      "en": "environmental, social, and governance",
+      "pos": "abbr.",
+      "register": "abbr",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "reit": {
+      "w": "REIT",
+      "zh": "房地产投资信托基金",
+      "en": "real estate investment trust",
+      "pos": "abbr.",
+      "register": "abbr",
+      "contexts": [
+        "news",
+        "finance",
+        "tweet"
+      ]
+    },
+    "cpi": {
+      "w": "CPI",
+      "zh": "消费者物价指数（核心通胀指标）",
+      "en": "consumer price index",
+      "pos": "abbr.",
+      "register": "abbr",
+      "contexts": [
+        "news",
+        "finance",
+        "tweet"
+      ]
+    },
+    "ppi": {
+      "w": "PPI",
+      "zh": "生产者物价指数",
+      "en": "producer price index",
+      "pos": "abbr.",
+      "register": "abbr",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "pce": {
+      "w": "PCE",
+      "zh": "个人消费支出物价指数（美联储最看重的通胀指标）",
+      "en": "personal consumption expenditures price index",
+      "pos": "abbr.",
+      "register": "abbr",
+      "contexts": [
+        "news",
+        "finance",
+        "tweet"
+      ]
+    },
+    "nfp": {
+      "w": "NFP",
+      "zh": "美国非农就业数据（non-farm payrolls）",
+      "en": "non-farm payrolls",
+      "pos": "abbr.",
+      "register": "abbr",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "fomc": {
+      "w": "FOMC",
+      "zh": "联邦公开市场委员会（美联储议息会议）",
+      "en": "Federal Open Market Committee",
+      "pos": "abbr.",
+      "register": "abbr",
+      "contexts": [
+        "news",
+        "finance",
+        "tweet"
+      ]
+    },
+    "qe": {
+      "w": "QE",
+      "zh": "量化宽松（央行印钱买债放水）",
+      "en": "quantitative easing",
+      "pos": "abbr.",
+      "register": "abbr",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "bps": {
+      "w": "bps",
+      "zh": "基点（basis points，100 bps = 1%）",
+      "en": "basis points",
+      "pos": "abbr.",
+      "register": "abbr",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "basis point": {
+      "w": "basis point",
+      "zh": "基点（0.01 个百分点，利率常用单位）",
+      "en": "one hundredth of one percentage point",
+      "pos": "finance",
+      "register": "finance",
+      "contexts": [
+        "news",
+        "finance",
+        "tweet"
+      ]
+    },
+    "soft landing": {
+      "w": "soft landing",
+      "zh": "经济软着陆（压下通胀但不引发严重衰退）",
+      "en": "slowing inflation without triggering a recession",
+      "pos": "finance",
+      "register": "finance",
+      "contexts": [
+        "news",
+        "finance",
+        "tweet"
+      ]
+    },
+    "hard landing": {
+      "w": "hard landing",
+      "zh": "经济硬着陆（加息过猛导致急剧衰退）",
+      "en": "sharp economic downturn following tightening",
+      "pos": "finance",
+      "register": "finance",
+      "contexts": [
+        "news",
+        "finance",
+        "tweet"
+      ]
+    },
+    "higher for longer": {
+      "w": "higher for longer",
+      "zh": "高利率维持更久（央行不急于降息的预期）",
+      "en": "keeping interest rates elevated for an extended period",
+      "pos": "finance",
+      "register": "finance",
+      "contexts": [
+        "news",
+        "finance",
+        "tweet"
+      ]
+    },
+    "hawkish": {
+      "w": "hawkish",
+      "zh": "鹰派的（倾向加息抗通胀/强硬立场）",
+      "en": "favoring tighter monetary policy or tough stance",
+      "pos": "finance",
+      "register": "finance",
+      "contexts": [
+        "news",
+        "finance",
+        "tweet"
+      ]
+    },
+    "dovish": {
+      "w": "dovish",
+      "zh": "鸽派的（倾向降息稳增长/温和立场）",
+      "en": "favoring looser monetary policy or conciliation",
+      "pos": "finance",
+      "register": "finance",
+      "contexts": [
+        "news",
+        "finance",
+        "tweet"
+      ]
+    },
+    "dry powder": {
+      "w": "dry powder",
+      "zh": "待投资现金储备；账上弹药（PE/VC 常用）",
+      "en": "uninvested cash reserves ready to deploy",
+      "pos": "finance",
+      "register": "finance",
+      "contexts": [
+        "news",
+        "finance",
+        "tweet"
+      ]
+    },
+    "runway": {
+      "w": "runway",
+      "zh": "现金跑道（按当前烧钱速度还能活几个月）",
+      "en": "months a startup can operate before running out of cash",
+      "pos": "finance",
+      "register": "finance",
+      "contexts": [
+        "news",
+        "finance",
+        "tweet"
+      ]
+    },
+    "burn rate": {
+      "w": "burn rate",
+      "zh": "烧钱速度（每月的净现金消耗）",
+      "en": "rate at which a company spends cash",
+      "pos": "finance",
+      "register": "finance",
+      "contexts": [
+        "news",
+        "finance",
+        "tweet"
+      ]
+    },
+    "gtm": {
+      "w": "GTM",
+      "zh": "进入市场策略（go-to-market）",
+      "en": "go-to-market strategy",
+      "pos": "abbr.",
+      "register": "abbr",
+      "contexts": [
+        "news",
+        "finance",
+        "tweet"
+      ]
+    },
+    "arr": {
+      "w": "ARR",
+      "zh": "年度经常性收入（SaaS 核心指标）",
+      "en": "annual recurring revenue",
+      "pos": "abbr.",
+      "register": "abbr",
+      "contexts": [
+        "tech",
+        "news",
+        "tweet"
+      ]
+    },
+    "mrr": {
+      "w": "MRR",
+      "zh": "月度经常性收入",
+      "en": "monthly recurring revenue",
+      "pos": "abbr.",
+      "register": "abbr",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "cac": {
+      "w": "CAC",
+      "zh": "获客成本（customer acquisition cost）",
+      "en": "customer acquisition cost",
+      "pos": "abbr.",
+      "register": "abbr",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "ltv": {
+      "w": "LTV",
+      "zh": "客户生命周期总价值（lifetime value）",
+      "en": "lifetime value",
+      "pos": "abbr.",
+      "register": "abbr",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "tam": {
+      "w": "TAM",
+      "zh": "总潜在市场规模（total addressable market）",
+      "en": "total addressable market",
+      "pos": "abbr.",
+      "register": "abbr",
+      "contexts": [
+        "news",
+        "finance",
+        "tweet"
+      ]
+    },
+    "mvp": {
+      "w": "MVP",
+      "zh": "最小可行产品（或最有价值球员）",
+      "en": "minimum viable product / most valuable player",
+      "pos": "abbr.",
+      "register": "abbr",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "poc": {
+      "w": "PoC",
+      "zh": "概念验证（proof of concept）",
+      "en": "proof of concept",
+      "pos": "abbr.",
+      "register": "abbr",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "roi": {
+      "w": "ROI",
+      "zh": "投资回报率（return on investment）",
+      "en": "return on investment",
+      "pos": "abbr.",
+      "register": "abbr",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "kpi": {
+      "w": "KPI",
+      "zh": "关键绩效指标",
+      "en": "key performance indicator",
+      "pos": "abbr.",
+      "register": "abbr",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "okr": {
+      "w": "OKR",
+      "zh": "目标与关键结果",
+      "en": "objectives and key results",
+      "pos": "abbr.",
+      "register": "abbr",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "rag": {
+      "w": "RAG",
+      "zh": "检索增强生成（retrieval-augmented generation）",
+      "en": "retrieval-augmented generation",
+      "pos": "abbr.",
+      "register": "abbr",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "rlhf": {
+      "w": "RLHF",
+      "zh": "基于人类反馈的强化学习",
+      "en": "reinforcement learning from human feedback",
+      "pos": "abbr.",
+      "register": "abbr",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "cot": {
+      "w": "CoT",
+      "zh": "思维链推理（chain of thought）",
+      "en": "chain of thought",
+      "pos": "abbr.",
+      "register": "abbr",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "agi": {
+      "w": "AGI",
+      "zh": "通用人工智能",
+      "en": "artificial general intelligence",
+      "pos": "abbr.",
+      "register": "abbr",
+      "contexts": [
+        "tech",
+        "news",
+        "tweet"
+      ]
+    },
+    "diamond hands": {
+      "w": "diamond hands",
+      "zh": "钻石手（暴跌也死拿不卖的铁杆持仓者）",
+      "en": "holding volatile assets firmly through downturns",
+      "pos": "slang",
+      "register": "slang",
+      "contexts": [
+        "news",
+        "finance",
+        "tweet"
+      ]
+    },
+    "paper hands": {
+      "w": "paper hands",
+      "zh": "纸手（稍有回调就吓得割肉卖出）",
+      "en": "selling assets prematurely out of fear",
+      "pos": "slang",
+      "register": "slang",
+      "contexts": [
+        "news",
+        "finance",
+        "tweet"
+      ]
+    },
+    "rekt": {
+      "w": "rekt",
+      "zh": "爆仓血亏；被彻底打爆（wrecked）",
+      "en": "severely ruined or financially wiped out",
+      "pos": "slang",
+      "register": "slang",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "whale": {
+      "w": "whale",
+      "zh": "巨鲸；大庄家（持有巨额筹码或重氪玩家）",
+      "en": "large market holder or big spender",
+      "pos": "slang",
+      "register": "slang",
+      "contexts": [
+        "news",
+        "finance",
+        "tweet"
+      ]
+    },
+    "double down": {
+      "w": "double down",
+      "zh": "加倍下注；不仅不退让反而更强硬坚持",
+      "en": "reinforce commitment to a risky position or claim",
+      "pos": "phr.",
+      "register": "idiom",
+      "contexts": [
+        "news",
+        "article",
+        "tweet"
+      ]
+    },
+    "walk back": {
+      "w": "walk back",
+      "zh": "收回表态；悄悄改口降温",
+      "en": "retract or soften a previous statement",
+      "pos": "phr.",
+      "register": "idiom",
+      "contexts": [
+        "news",
+        "article",
+        "tweet"
+      ]
+    },
+    "push back": {
+      "w": "push back",
+      "zh": "顶回；强烈反对；或将日程推迟",
+      "en": "oppose firmly; or postpone",
+      "pos": "phr.",
+      "register": "idiom",
+      "contexts": [
+        "news",
+        "article",
+        "tweet"
+      ]
+    },
+    "rule out": {
+      "w": "rule out",
+      "zh": "排除……的可能性",
+      "en": "exclude as a possibility",
+      "pos": "phr.",
+      "register": "idiom",
+      "contexts": [
+        "news",
+        "article",
+        "tweet"
+      ]
+    },
+    "zero in on": {
+      "w": "zero in on",
+      "zh": "锁定聚焦；把火力/注意力集中到",
+      "en": "focus closely on a specific target",
+      "pos": "phr.",
+      "register": "idiom",
+      "contexts": [
+        "news",
+        "article",
+        "tweet"
+      ]
+    },
+    "ramp up": {
+      "w": "ramp up",
+      "zh": "大幅加码；加快扩产/提速",
+      "en": "increase production, effort, or intensity",
+      "pos": "phr.",
+      "register": "idiom",
+      "contexts": [
+        "news",
+        "article",
+        "tweet"
+      ]
+    },
+    "scale back": {
+      "w": "scale back",
+      "zh": "缩减规模；削减开支或计划",
+      "en": "reduce the size, scope, or budget of",
+      "pos": "phr.",
+      "register": "idiom",
+      "contexts": [
+        "news",
+        "article",
+        "tweet"
+      ]
+    },
+    "wind down": {
+      "w": "wind down",
+      "zh": "逐步收尾；有序清盘退出",
+      "en": "gradually bring to an end",
+      "pos": "phr.",
+      "register": "idiom",
+      "contexts": [
+        "news",
+        "article",
+        "tweet"
+      ]
+    },
+    "bail out": {
+      "w": "bail out",
+      "zh": "紧急纾困救市；替人兜底解围",
+      "en": "rescue financially from imminent failure",
+      "pos": "phr.",
+      "register": "idiom",
+      "contexts": [
+        "news",
+        "article",
+        "tweet"
+      ]
+    },
+    "crack down": {
+      "w": "crack down",
+      "zh": "严厉整顿；重拳打击",
+      "en": "take severe measures to stop illegal/unwanted behavior",
+      "pos": "phr.",
+      "register": "idiom",
+      "contexts": [
+        "news",
+        "article",
+        "tweet"
+      ]
+    },
+    "clamp down": {
+      "w": "clamp down",
+      "zh": "收紧管控；铁腕遏制",
+      "en": "impose strict controls or suppress",
+      "pos": "phr.",
+      "register": "idiom",
+      "contexts": [
+        "news",
+        "article",
+        "tweet"
+      ]
+    },
+    "iron out": {
+      "w": "iron out",
+      "zh": "消除分歧；理顺扫平细节问题",
+      "en": "resolve remaining difficulties or disagreements",
+      "pos": "phr.",
+      "register": "idiom",
+      "contexts": [
+        "news",
+        "article",
+        "tweet"
+      ]
+    },
+    "hash out": {
+      "w": "hash out",
+      "zh": "反复磋商敲定（协议/方案细节）",
+      "en": "negotiate and settle details through discussion",
+      "pos": "phr.",
+      "register": "idiom",
+      "contexts": [
+        "news",
+        "article",
+        "tweet"
+      ]
+    },
+    "phase out": {
+      "w": "phase out",
+      "zh": "分阶段逐步淘汰停用",
+      "en": "gradually discontinue",
+      "pos": "phr.",
+      "register": "idiom",
+      "contexts": [
+        "news",
+        "article",
+        "tweet"
+      ]
+    },
+    "spin off": {
+      "w": "spin off",
+      "zh": "分拆独立上市/成立子公司",
+      "en": "create an independent company from an existing division",
+      "pos": "phr.",
+      "register": "idiom",
+      "contexts": [
+        "news",
+        "article",
+        "tweet"
+      ]
+    },
+    "price in": {
+      "w": "price in",
+      "zh": "市场已提前消化计价（利好/利空已反映在股价中）",
+      "en": "reflect an expected event already in current market prices",
+      "pos": "phr.",
+      "register": "idiom",
+      "contexts": [
+        "news",
+        "finance",
+        "tweet"
+      ]
+    },
+    "lean into": {
+      "w": "lean into",
+      "zh": "顺势加码拥抱（不回避反而主打某策略）",
+      "en": "embrace a challenge or trend wholeheartedly",
+      "pos": "phr.",
+      "register": "idiom",
+      "contexts": [
+        "news",
+        "article",
+        "tweet"
+      ]
+    },
+    "hinge on": {
+      "w": "hinge on",
+      "zh": "完全取决于；关键系于",
+      "en": "depend entirely upon",
+      "pos": "phr.",
+      "register": "idiom",
+      "contexts": [
+        "news",
+        "article",
+        "tweet"
+      ]
+    },
+    "weigh on": {
+      "w": "weigh on",
+      "zh": "拖累；令……承压",
+      "en": "depress prices, mood, or performance",
+      "pos": "phr.",
+      "register": "idiom",
+      "contexts": [
+        "news",
+        "article",
+        "tweet"
+      ]
+    },
+    "weigh in": {
+      "w": "weigh in",
+      "zh": "发表意见；加入表态",
+      "en": "offer an opinion in a discussion",
+      "pos": "phr.",
+      "register": "idiom",
+      "contexts": [
+        "news",
+        "article",
+        "tweet"
+      ]
+    },
+    "pan out": {
+      "w": "pan out",
+      "zh": "最终奏效；结果不如/如预期展开",
+      "en": "turn out or succeed in the end",
+      "pos": "phr.",
+      "register": "idiom",
+      "contexts": [
+        "news",
+        "article",
+        "tweet"
+      ]
+    },
+    "boil down to": {
+      "w": "boil down to",
+      "zh": "归根结底在于",
+      "en": "essentially come down to one key point",
+      "pos": "phr.",
+      "register": "idiom",
+      "contexts": [
+        "news",
+        "article",
+        "tweet"
+      ]
+    },
+    "stem from": {
+      "w": "stem from",
+      "zh": "源于；由……引发",
+      "en": "originate from",
+      "pos": "phr.",
+      "register": "idiom",
+      "contexts": [
+        "news",
+        "article",
+        "tweet"
+      ]
+    },
+    "lash out": {
+      "w": "lash out",
+      "zh": "猛烈抨击；情绪爆发回怼",
+      "en": "attack verbally in anger",
+      "pos": "phr.",
+      "register": "idiom",
+      "contexts": [
+        "news",
+        "article",
+        "tweet"
+      ]
+    },
+    "backfire": {
+      "w": "backfire",
+      "zh": "适得其反；搬起石头砸自己脚",
+      "en": "produce the opposite unintended result",
+      "pos": "slang",
+      "register": "slang",
+      "contexts": [
+        "tweet",
+        "social",
+        "twitch"
+      ]
+    },
+    "catch off guard": {
+      "w": "catch off guard",
+      "zh": "令……措手不及；打了个冷不防",
+      "en": "surprise someone unprepared",
+      "pos": "phr.",
+      "register": "idiom",
+      "contexts": [
+        "news",
+        "article",
+        "tweet"
+      ]
+    },
+    "cut corners": {
+      "w": "cut corners",
+      "zh": "偷工减料；图省事走捷径",
+      "en": "do something cheaply or hastily at the expense of quality",
+      "pos": "phr.",
+      "register": "idiom",
+      "contexts": [
+        "news",
+        "article",
+        "tweet"
+      ]
+    },
+    "bite the bullet": {
+      "w": "bite the bullet",
+      "zh": "硬着头皮承受；咬牙做出艰难决定",
+      "en": "accept an unavoidable hardship bravely",
+      "pos": "phr.",
+      "register": "idiom",
+      "contexts": [
+        "news",
+        "article",
+        "tweet"
+      ]
+    },
+    "in the red": {
+      "w": "in the red",
+      "zh": "处于亏损状态；账面赤字",
+      "en": "operating at a financial loss",
+      "pos": "phr.",
+      "register": "idiom",
+      "contexts": [
+        "news",
+        "article",
+        "tweet"
+      ]
+    },
+    "in the black": {
+      "w": "in the black",
+      "zh": "实现盈利；账面盈余",
+      "en": "operating profitably without net debt",
+      "pos": "phr.",
+      "register": "idiom",
+      "contexts": [
+        "news",
+        "article",
+        "tweet"
+      ]
+    },
+    "on the fence": {
+      "w": "on the fence",
+      "zh": "骑墙观望；犹豫未决",
+      "en": "undecided between two sides",
+      "pos": "phr.",
+      "register": "idiom",
+      "contexts": [
+        "news",
+        "article",
+        "tweet"
+      ]
+    },
+    "up in the air": {
+      "w": "up in the air",
+      "zh": "悬而未决；尚未落定",
+      "en": "uncertain and unresolved",
+      "pos": "phr.",
+      "register": "idiom",
+      "contexts": [
+        "news",
+        "article",
+        "tweet"
+      ]
+    },
+    "moving the goalposts": {
+      "w": "moving the goalposts",
+      "zh": "临时改规则；不断抬高验收门槛",
+      "en": "unfairly changing requirements mid-process",
+      "pos": "phr.",
+      "register": "idiom",
+      "contexts": [
+        "news",
+        "article",
+        "tweet"
+      ]
+    },
+    "silver lining": {
+      "w": "silver lining",
+      "zh": "不幸中的万幸；一线积极亮色",
+      "en": "a hopeful aspect inside a bad situation",
+      "pos": "phr.",
+      "register": "idiom",
+      "contexts": [
+        "news",
+        "article",
+        "tweet"
+      ]
+    },
+    "elephant in the room": {
+      "w": "elephant in the room",
+      "zh": "房间里的大象（显而易见却人人避谈的尴尬问题）",
+      "en": "an obvious major problem everyone avoids mentioning",
+      "pos": "phr.",
+      "register": "idiom",
+      "contexts": [
+        "news",
+        "article",
+        "tweet"
+      ]
+    },
+    "take with a grain of salt": {
+      "w": "take with a grain of salt",
+      "zh": "持保留态度看待；别全信",
+      "en": "view skeptically rather than literally",
+      "pos": "phr.",
+      "register": "idiom",
+      "contexts": [
+        "news",
+        "article",
+        "tweet"
+      ]
+    }
+  }
+}

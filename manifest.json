@@ -1,14 +1,27 @@
 {
   "manifest_version": 3,
   "name": "新闻取词生词本",
-  "version": "1.274.0",
-  "description": "在英文网页双击/划词快速查中文释义，一键收藏生词，侧栏复习与导出；支持 YouTube 双语字幕取词、页内生词荧光、内置 PDF/ePub 阅读器。",
+  "version": "2.1.0",
+  "description": "看 X (Twitter) 英文文章、YouTube/Twitch 视频直播与背单词的免费高效助手：本地词典极速取词、免费多源/流式翻译、美/英自然发音、双语字幕与实时字幕、FSRS-5 侧栏复习与 Anki 同步。",
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
   "action": {
     "default_title": "新闻取词生词本",
-    "default_popup": "src/popup/popup.html"
+    "default_popup": "src/popup/popup.html",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "32": "icons/icon32.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
   },
   "background": {
-    "service_worker": "src/background/service-worker.js"
+    "service_worker": "src/background/service-worker.js",
+    "type": "module"
   },
   "side_panel": {
     "default_path": "src/sidepanel/sidepanel.html"
@@ -22,7 +35,9 @@
     "contextMenus",
     "scripting",
     "alarms",
-    "notifications"
+    "notifications",
+    "tabCapture",
+    "offscreen"
   ],
   "optional_host_permissions": [
     "http://*/*",
@@ -125,15 +140,20 @@
     "https://*.time.com/*",
     "https://*.tomshardware.com/*",
     "https://*.towardsdatascience.com/*",
+    "https://*.twitch.tv/*",
     "https://*.twitter.com/*",
     "https://player.vimeo.com/*",
     "https://*.vox.com/*",
     "https://*.washingtonpost.com/*",
     "https://*.wsj.com/*",
     "https://*.x.com/*",
+    "https://*.youtube-nocookie.com/*",
     "https://*.youtube.com/*",
     "https://*.zeit.de/*",
     "https://aljazeera.com/*",
+    "https://api.deepseek.com/*",
+    "https://api.deepgram.com/*",
+    "https://api-edge.cognitive.microsofttranslator.com/*",
     "https://api.mymemory.translated.net/*",
     "https://api.openai.com/*",
     "https://apnews.com/*",
@@ -157,6 +177,7 @@
     "https://dallasnews.com/*",
     "https://dw.com/*",
     "https://economist.com/*",
+    "https://edge.microsoft.com/*",
     "https://elpais.com/*",
     "https://entrepreneur.com/*",
     "https://fastcompany.com/*",
@@ -206,6 +227,7 @@
     "https://seattletimes.com/*",
     "https://sfchronicle.com/*",
     "https://slate.com/*",
+    "https://speech.platform.bing.com/*",
     "https://spiegel.de/*",
     "https://startribune.com/*",
     "https://straitstimes.com/*",
@@ -227,11 +249,13 @@
     "https://tomshardware.com/*",
     "https://towardsdatascience.com/*",
     "https://translate.googleapis.com/*",
+    "https://twitch.tv/*",
     "https://twitter.com/*",
     "https://vox.com/*",
     "https://washingtonpost.com/*",
     "https://wsj.com/*",
     "https://x.com/*",
+    "https://youtube-nocookie.com/*",
     "https://youtube.com/*",
     "https://zeit.de/*"
   ],
@@ -329,12 +353,14 @@
         "https://*.time.com/*",
         "https://*.tomshardware.com/*",
         "https://*.towardsdatascience.com/*",
+        "https://*.twitch.tv/*",
         "https://*.twitter.com/*",
         "https://player.vimeo.com/*",
         "https://*.vox.com/*",
         "https://*.washingtonpost.com/*",
         "https://*.wsj.com/*",
         "https://*.x.com/*",
+        "https://*.youtube-nocookie.com/*",
         "https://*.youtube.com/*",
         "https://*.zeit.de/*",
         "https://aljazeera.com/*",
@@ -427,23 +453,24 @@
         "https://time.com/*",
         "https://tomshardware.com/*",
         "https://towardsdatascience.com/*",
+        "https://twitch.tv/*",
         "https://twitter.com/*",
         "https://vox.com/*",
         "https://washingtonpost.com/*",
         "https://wsj.com/*",
         "https://x.com/*",
+        "https://youtube-nocookie.com/*",
         "https://youtube.com/*",
         "https://zeit.de/*"
       ],
       "js": [
-        "src/lib/local-dict.js",
-        "src/content/content.js"
+        "dist/content.js"
       ],
       "css": [
         "src/content/content.css"
       ],
       "run_at": "document_idle",
-      "all_frames": true
+      "all_frames": false
     }
   ],
   "commands": {
@@ -470,6 +497,26 @@
         "default": "Alt+T"
       },
       "description": "开/关段落对照阅读"
+    },
+    "toggle-livecap": {
+      "description": "开/关当前标签页实时取词字幕"
+    },
+    "toggle-reader": {
+      "description": "开/关当前页面纯净精读模式"
+    },
+    "speak-selection": {
+      "description": "朗读当前选中英文或气泡词"
     }
-  }
+  },
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "src/data/slang-acronyms.json",
+        "src/data/hot-dict-3500.json"
+      ],
+      "matches": [
+        "<all_urls>"
+      ]
+    }
+  ]
 }

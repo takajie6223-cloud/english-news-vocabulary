@@ -1,232 +1,151 @@
 <div align="center">
 
-<img src="assets/logo.svg" width="96" alt="新闻取词生词本 logo">
+# 📖 新闻取词生词本
 
-# 新闻取词生词本 — English News Vocabulary
+**看英文新闻、X 长文、YouTube / Twitch 视频时，点一下就查词、听发音、存生词、按 FSRS 科学复习 —— 全部免费，不用任何 API Key。**
 
-**从你真正在读的英文新闻里学英语。**
-在 BBC、NYT、WSJ 或 YouTube 上双击任意单词，立刻拿到释义、例句和搭配——之后用间隔重复复习，全程不出浏览器。
-
+[![Version](https://img.shields.io/badge/version-2.1.0-blue)](https://github.com/takajie6223-cloud/english-news-vocabulary/releases)
+[![Manifest V3](https://img.shields.io/badge/Manifest-V3-green)](https://developer.chrome.com/docs/extensions/develop/migrate/what-is-mv3)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
-[![Manifest V3](https://img.shields.io/badge/Chrome-Manifest%20V3-4285F4.svg)](manifest.json)
-[![离线词典](https://img.shields.io/badge/词典-38万条离线-2ea44f.svg)](#离线优先的词典)
-[![GitHub stars](https://img.shields.io/github/stars/takajie6223-cloud/english-news-vocabulary?style=social)](https://github.com/takajie6223-cloud/english-news-vocabulary)
+[![Tests](https://img.shields.io/badge/tests-94%20passing-brightgreen)](test/)
+[![Stars](https://img.shields.io/github/stars/takajie6223-cloud/english-news-vocabulary?style=social)](https://github.com/takajie6223-cloud/english-news-vocabulary/stargazers)
 
-简体中文 | [English](README.en.md)
-
-[一分钟上手](#一分钟上手) · [部署安装](#部署安装) · [功能](#功能) · [使用示例](#使用示例) · [常见问题](#常见问题)
+[English README](README.en.md) · [更新日志](CHANGELOG.md) · [问题反馈](https://github.com/takajie6223-cloud/english-news-vocabulary/issues)
 
 </div>
 
 ---
 
-## 一分钟上手
+## 为什么用它
 
-> 第一次用这个插件？照着做，一分钟就能查第一个词：
->
-> 1. 在本页右上方点绿色的 **Code** 按钮 → **Download ZIP**，下载后**解压**。
-> 2. 在 Chrome 地址栏输入 `chrome://extensions` 并回车，打开右上角的**开发者模式**开关。
-> 3. 点左上角**加载已解压的扩展程序**，选择解压出来的文件夹（里面能看到 `manifest.json` 的那一层）。
-> 4. 打开任意一篇英文新闻（比如 BBC），**双击一个英文单词**——气泡立刻弹出音标、释义和例句。
->
-> 详细步骤和排错见下面的[部署安装](#部署安装)。
+学英语最痛的不是查不到词，而是**查完就忘、视频跟不上、工具要收费**。这个插件把整条链路一次打通：
 
-## 为什么做这个插件
+- ⚡ **点词 15 毫秒出释义** —— 本地 38 万词分层词典（ECDICT 常用 4.9 万 + 全量 33 万 + 短语 4.4 万 + 金融术语 + 实体 9.1 万），离线可用，不联网、不等接口
+- 🎬 **YouTube / Twitch 双语字幕** —— 整轨预翻译、精听快捷键、点字幕跳回原句；Twitch 直播还有三档免费实时字幕（原生 CC → 本地 Whisper → 云端可选）
+- 🧠 **FSRS-5 科学复习** —— 和 Anki 同代的记忆算法，侧栏复习、每日上限、保留率排序，一键同步 Anki（带原文时间戳回跳链接）
+- 🔊 **免费自然发音** —— Edge 神经网络 TTS 美/英音切换，预取缓存，断网自动降级
+- 📚 **PDF / ePub 阅读器** —— 内置阅读器里同样点词查词，目录导航、全文搜索、阅读位置记忆
+- 🔒 **隐私优先** —— 生词本只存在你的浏览器本地，无遥测、无账号、无订阅；可选的 LLM 密钥也只存本地
 
-开着词典标签页读英文新闻，阅读节奏全被打断——而且查过一次的词明天就忘。这个插件把每篇文章、每个视频都变成学习材料，全程不离开页面：
+**一句话：一个插件 = 离线词典 + 视频精听 + 直播字幕 + 生词本 + Anki 复习 + 电子书阅读器，全部免费开源。**
 
-1. **双击任意单词** → 气泡立刻给出音标（英/美双音标）、中文释义、英文简释、例句、高频搭配、词源、同反义词和词形变化。常用词约 100ms 离线秒答。
-2. **一键收藏** → 单词连同原句、来源文章和时间戳一起进生词本。
-3. **间隔重复复习** → FSRS-lite 调度、拼写与填空模式、按文章复习（「复习本篇」）、一键推送 Anki。
+## 30 秒安装
 
-全部本地运行：约 4.9 万常用词层 + 约 33.2 万全量词典、短语层与实体层，全部离线。生词本数据不出浏览器。
+1. 到 [Releases](https://github.com/takajie6223-cloud/english-news-vocabulary/releases) 下载最新 zip 并解压（或克隆本仓库）
+2. 打开 `chrome://extensions/`，开启右上角「开发者模式」
+3. 点「加载已解压的扩展程序」，选择解压后的文件夹
+4. 打开任意英文网页，点一个词 —— 完成 🎉
 
-## 部署安装
+> Chrome 网上应用店版筹备中。在此之前，手动加载与商店版功能完全一致。
 
-### 系统要求
+## v2.1.0 重磅更新
 
-- **浏览器**：Chrome、Edge、Brave、Arc 等 Chromium 内核浏览器，版本 **116 或更高**（插件使用 Manifest V3）。Firefox / Safari 不支持。
-- **操作系统**：Windows、macOS、Linux 均可。
-- **账号**：不需要注册任何账号；离线词典开箱可用。
-- **磁盘空间**：约 70 MB（离线词典数据）。
+这次是全链路大升级，四个 P0 级问题全部修复并有专项测试覆盖（`test/upgrade-v210.test.mjs`，24 项全过）：
 
-### 方法一：下载 ZIP 安装（推荐，不需要懂代码）
+| 方向 | 升级内容 |
+|---|---|
+| ⚡ 速度 | 空闲预热 3,500 高频词 + 俚语表，本地命中 <15ms，点击延迟 100ms → 16ms；多层词典 25ms 非阻塞竞速 |
+| 🌐 翻译 | 免费多源矩阵：Edge 神经翻译（免 Key）+ Chrome 端侧翻译 + Google / clients5 / MyMemory 竞速，≤6 句批量合并防 429；启用 LLM 时流式输出 |
+| 🔤 词形 | 0ms 离线消歧：~240 个不规则动词、所有格剥离、美/英拼写兼容、可分离短语动词吸附（`stepped down` → `step down`） |
+| 🎬 视频 | YouTube 整轨预翻译（滑窗 + 按视频持久化最近 15 个）、多轨切换、ASR 碎片合并；统一双语字幕浮层，全屏对齐，精听快捷键 `[` `]` `R` `A` `B` `L` `S` |
+| 📺 直播 | Twitch 三档免费字幕：原生 CC / 本地 Whisper（900ms 探活 + 盒内一键启动指引）/ 云端流式；VAD 静音切分 + 幻觉过滤 |
+| 🧠 复习 | FSRS-5 完整调度、每日复习上限、保留率紧急度排序、词形归并去重（`running` → `run`）、Z 键撤销评分、Anki 推送带时间戳回跳 |
+| 🛡️ 修复 | 实时字幕翻译静默失效、设置导出泄漏 API Key、Service Worker 休眠丢会话、LLM 超时包装 —— 四个 P0 全部修复 |
 
-1. 在本仓库页面点绿色的 **Code** 按钮 → **Download ZIP**。
-2. 把下载的压缩包**解压**。解压后会得到一个文件夹，名字类似 `english-news-vocabulary-main`；打开它，第一层就能看到 `manifest.json`、`README.md`、`src` 文件夹等——**记住这一层**，第 5 步要选的就是它。
-3. 打开 Chrome，在地址栏输入 `chrome://extensions` 并回车（Edge 输入 `edge://extensions`）。
-4. 打开页面右上角的**开发者模式**开关。
-5. 点左上角出现的**加载已解压的扩展程序**按钮，在文件选择框里**选中第 2 步那个包含 `manifest.json` 的文件夹**（`english-news-vocabulary-main`），点「选择文件夹」。
-6. 扩展列表里出现「新闻取词生词本」即安装成功。点浏览器工具栏的拼图图标，把「新闻取词生词本」**固定到工具栏**，方便随时打开生词本。
+## 功能巡礼
 
-> ⚠️ 最常见的错误：选错了文件夹层级。如果弹出「清单文件缺失或不可读」之类的错误，说明你选的不是包含 `manifest.json` 的那一层——不要选解压文件夹的**上级目录**，也不要选里面的 `src` 子文件夹，选**直接包含 `manifest.json` 的文件夹本身**。
+### 🔍 取词气泡
+点词或划词即出：美/英音标、词性义项、例句、搭配、词源、同义词、词形变化、词频与 Collins/Oxford 星级。两层渐进渲染（先秒出本地义项，再补在线详情），全键盘操作（`S` 收藏 / `A` 发音 / `T` 翻译 / `1-6` 选义项）。已收藏的词在页面上高亮标注「✓ 已熟」。
 
-### 方法二：用 git 克隆安装（适合开发者）
+### 📰 段落双语阅读
+`Alt+T` 开启段落对照翻译，逐段中英对照，支持导出 Markdown / HTML。X (Twitter) 长文有纯净精读模式，逐段预取发音。
 
-```bash
-git clone https://github.com/takajie6223-cloud/english-news-vocabulary.git
-```
+### 🎬 视频精听
+YouTube / Bilibili / TED / Vimeo 字幕逐词可点，点词查词、整句收藏（带时间戳）。双语字幕浮层与全屏对齐，精听快捷键单句循环、A-B 复读、变速。侧栏点例句无刷新跳回视频对应秒数。
 
-然后打开 `chrome://extensions`，开启开发者模式，点「加载已解压的扩展程序」，选择克隆下来的 `english-news-vocabulary` 文件夹（根目录即含 `manifest.json`）。
+### 📺 Twitch 直播字幕
+三档免费方案自动降级：L0 原生 CC → L1 本地 Whisper（免费、离线，盒内一键启动指引）→ L2 云端流式（自备 Key 可选）。VAD 切分、静音幻觉过滤、词级重叠去重。
 
-### 首次使用设置
+### 🗂️ 生词本侧栏
+`Alt+V` 打开：今日进度条、热力图与趋势统计、按文章/周聚合、拼写与完形练习、10,000 词虚拟滚动不卡顿。FSRS-5 调度复习，自动发音，`A`/`E` 快捷键评分。
 
-装好后**什么都不用配置**就能用：
+### 🔄 Anki 同步
+一键推送到 Anki（AnkiConnect），卡片附带原文出处与视频时间戳回跳链接；推送前有确认框，单事务回填防重复。
 
-1. 打开任意一篇英文网页（例如 BBC、Reuters），**双击一个英文单词**，气泡应立刻弹出音标、释义、例句和搭配。
-2. 划选一整句英文可以直接看整句翻译；按 `Alt+T` 开启段落对照阅读，逐段插入译文。
-3. 打开一个 YouTube 视频，开启双语字幕，**单击字幕里的词**即可查词；点气泡里的收藏按钮，单词连同原句一起进生词本。
-4. 点工具栏图标打开生词本侧栏，开始复习。
+### 📚 PDF / ePub 阅读器
+内置双阅读器：目录键盘导航、全文搜索、深色模式、阅读位置记忆，阅读中同样点词查词存词。
 
-以下两项是**可选**的，不配置不影响离线查词、收藏和复习：
+### ⌨️ 快捷键速查
 
-- **LLM 语境辅助（可选）**：右键工具栏插件图标 →「选项」，在设置页填写 **Base URL**、**API Key** 和**模型名**。可以用本机 Ollama / LM Studio（默认指向本机地址，无需 Key），也可以填你自己的云端 API Key（如 DeepSeek）。配置好后，多义词气泡会多一行「本句义」语境消歧。密钥只保存在你本机浏览器里，不会上传、不会进同步和备份文件。
-- **一键推 Anki（可选）**：电脑上安装 Anki 桌面版并添加 AnkiConnect 插件、保持 Anki 开启，在插件设置页的 Anki 区域开启推送即可（默认关闭）；不装 Anki 也能用内置 FSRS 复习，或导出 CSV/TSV 手动导入。
-
-### 更新插件
-
-1. 重新按方法一下载新版 ZIP 并解压（或在克隆目录执行 `git pull`）。
-2. 用新版文件夹**覆盖**旧文件夹（保持文件夹路径不变）。
-3. 打开 `chrome://extensions`，在「新闻取词生词本」卡片上点**刷新**图标。
-
-你的生词本和设置存在浏览器本地存储里，覆盖更新不会丢失；稳妥起见，更新前可在侧栏导出一次 JSON 备份。
-
-### 卸载
-
-在 `chrome://extensions` 点「移除」即可。注意：卸载会同时删除浏览器里的生词本数据，卸载前请先导出 JSON 备份。
-
-## 功能
-
-### 新闻与视频即时取词
-- **释义气泡**：音标、义项（可展开全部）、例句、搭配、词源、同反义、词形变化（went·gone·goes·going）、专名注释、词频徽章（柯林斯星级、牛津3000）。多义词收藏时弹义项选择；可选 LLM 追加「本句义」语境消歧。
-- **整句翻译与段落对照**：划选整句直接译文；`Alt+T` 开启段落对照阅读，逐段插入译文、滚动到哪译到哪，可导出双语对照 Markdown/HTML。
-- **YouTube 与视频**：双语字幕开关、点字幕词查词（可自动暂停）、单句重播、整句收藏带 `&t=42s` 时间戳。支持 YouTube、Bilibili、TED、Vimeo 及通用 HTML5 播放器；字幕逐句列表支持精听跳转与逐行收藏。
-- **页内荧光**：已收藏词在正文中自动高亮，悬停即看释义。
-
-### 认真的生词本
-- **侧栏**：搜索、筛选（待复习/已掌握/句子/按文章/按标签）、行内编辑、批量操作、万词级虚拟滚动。
-- **复习模式**：翻面卡、**拼写模式**（逐字母反馈、屈折形等价判定）、**例句填空**（原句挖空）、句子卡（中文考回译）、混淆词对比（adapt vs adopt）。
-- **FSRS-lite 调度**：每词 ease 因子、每日新词上限、复习优先、答错重学、连续天数与 7/30 天热力图。
-- **本篇 / 本周视图**：「本篇 12 词 · 待复习 5」——读完一篇文章就复习这篇文章的词。
-- **导出**：Anki CSV/TSV、Quizlet TSV、JSONL、Markdown、JSON 备份恢复，以及 **AnkiConnect 直推**（按标签筛选、重复自动跳过）。
-
-### 内置 PDF / ePub 阅读器
-- 打开本地 PDF/ePub，或右键任意 PDF 链接。全文搜索、大纲键盘导航、深色模式、阅读位置记忆——取词、荧光、收藏与新闻站同一套体验。
-
-### 离线优先的词典
-- 分层本地数据：ECDICT 常用层约 4.9 万 → 全量层约 33.2 万（懒加载）→ 短语层约 9 千 → 财经术语 → Wikidata 实体约 3.4 万多词键 → 词形、同反义（WordNet）、搭配、词源。全部离线、毫秒命中。
-- 在线竞速容错（Google ∥ clients5 ∥ MyMemory）+ 可选本机大模型补全（Ollama / LM Studio / DeepSeek API 自备密钥，只存本机）。
-- 内置近百家英文站点（Reuters、NYT、WSJ、FT、经济学人、BBC、CNN、彭博…）；其他站点右键一键启用。
-
-## 使用示例
-
-**场景一：读 BBC 新闻。** 双击生词看释义、搭配和词源，把好词连同原句一键收藏；读完打开侧栏「本页」→「复习本篇」，只考这篇文章的词，趁热打铁。
-
-**场景二：精读 WSJ / FT 长文。** 按 `Alt+T` 开段落对照，逐段中英对照着读；已收藏的词在正文里自动荧光高亮，悬停就能回忆释义；读完把全文导出成双语对照 Markdown 存档。
-
-**场景三：看 YouTube 英文视频。** 开双语字幕，点字幕词查词、单句重播跟读，整句收藏带时间戳；之后用句子卡复习（看中文回译英文），听力口语一起练。
-
-**场景四：读 PDF / ePub。** 把本地 PDF 或电子书拖进内置阅读器，取词、荧光、收藏和新闻站完全同一套操作，阅读位置自动记住。
-
-## 和同类工具的区别
-
-| 对比项 | 本插件 | 在线词典网站 | 普通划词翻译插件 |
+| 快捷键 | 功能 | 快捷键 | 功能 |
 |---|---|---|---|
-| 查词方式 | 双击即出，约 100ms 离线秒答 | 切标签页手动输入 | 页面内划选 |
-| 断网可用 | ✅ 38 万条词典、例句、复习全离线 | ❌ | 多数依赖在线接口 |
-| 释义深度 | 音标、搭配、词源、同反义、词形、词频徽章 | 释义为主 | 单行译文 |
-| 视频双语字幕取词 | ✅ YouTube/TED/Bilibili 等 | ❌ | 少数支持 |
-| 生词本 + 间隔重复 | ✅ FSRS-lite + 拼写/填空/句子卡 | ❌ | 多为简单收藏 |
-| 按文章复习 | ✅「复习本篇」 | ❌ | ❌ |
-| Anki 推送 | ✅ AnkiConnect 直推 + 多格式导出 | ❌ | 少数支持导出 |
-| 数据归属 | 本机浏览器，不上传 | 账号云端 | 多为云端账号 |
+| `Alt+S` | 收藏气泡中的词 | `Alt+V` | 打开生词本侧栏 |
+| `Alt+R` | 进入复习模式 | `Alt+T` | 段落对照阅读开关 |
+| `[` / `]` | 视频上/下一句 | `R` | 重播当前句 |
+| `A` / `B` | A-B 复读起止点 | `L` | 单句循环 |
+| `S`（气泡内） | 收藏 | `Z`（复习中） | 撤销评分 |
 
-## 截图
+## 和同类工具比
 
-> 📸 截图正在为本仓库准备中：取词气泡、YouTube 双语字幕、生词本侧栏、复习卡、PDF 阅读器、学习概览。真实截图将放入 `docs/screenshots/`——欢迎贡献！
+| 能力 | 本插件 | 沙拉查词 | 沉浸式翻译 | Language Reactor |
+|---|---|---|---|---|
+| 离线大词典（38 万词） | ✅ | ✅ | ❌ | ❌ |
+| 视频双语字幕 + 点词 | ✅ | ❌ | 部分 | ✅ |
+| 直播实时字幕（免费） | ✅ | ❌ | ❌ | ❌ |
+| FSRS 科学复习 | ✅ | ❌ | ❌ | ❌ |
+| Anki 同步（带时间戳） | ✅ | 部分 | ❌ | 部分 |
+| PDF / ePub 阅读器 | ✅ | ❌ | ❌ | ❌ |
+| 完全免费、无需 Key | ✅ | ✅ | 免费版有限 | 付费版为主 |
+| 开源 | ✅ MIT | ✅ | ❌ | ❌ |
 
-## 三个工作流
-
-**读新闻学词。** 打开文章，双击生词，把好词连同原句收藏。读完打开侧栏「本页」→ 复习本篇，只考这篇文章的词。
-
-**看视频学句。** 开双语字幕，点字幕词查词，重播单句跟读，整句收藏带时间戳。之后以句子卡复习（中文 → 回译英文）。
-
-**复习与导出。** 侧栏每日 FSRS 复习（空格翻面、1–4 评分），然后按标签推送到 Anki，或把读过的文章导出为双语对照 Markdown。
-
-## 架构
-
-```
-manifest.json            MV3 清单（Chrome 116+）
-src/
-  background/            Service Worker：分层词典引擎、存储、SRS
-  content/               页面集成：气泡、荧光、视频适配、段落对照
-  sidepanel/             生词本、复习模式、统计、导出
-  popup/  options/       快速查词弹窗与设置（含运行诊断）
-  lib/                   本地词典、SRS、存储、导出
-  epub/  pdf/            内置阅读器（JSZip / pdf.js）
-  data/                  离线词典数据（ECDICT / Wikidata / WordNet 衍生）
-```
-
-查询走离线优先分层：常用词典 → 短语/实体 → 个人缓存 → 在线竞速 → 本机大模型。每层独立降级，断网也不挡阅读。Service Worker 把缓存镜像到 `storage.session`，MV3 重启不丢。
+> 对比基于各工具公开功能（2026-12），如有出入欢迎指正。
 
 ## 隐私
 
-- 生词本与设置存在本机 `chrome.storage.local` / `sync`，不上传。
-- LLM API Key 只存本地、永不进同步与备份文件。
-- 在线翻译只把你划选的文本发给已启用的翻译源。
+- 生词本、复习记录存 `chrome.storage.local` / IndexedDB，**只在你的浏览器里**
+- 设置走 `chrome.storage.sync`（跟随你的 Chrome 账号）
+- 无遥测、无统计、无账号系统
+- 可选 LLM / 云端 ASR 的 API Key 只存本地，**导出设置时自动剔除**
+- 在线翻译只发送你选中的文本到对应免费接口（Edge / Google / MyMemory），本地词典命中时不发任何请求
 
 ## 数据与许可
 
-代码以 MIT 授权（见 [LICENSE](LICENSE)）。词典数据衍生自 [ECDICT](https://github.com/skywind3000/ECDICT)（MIT）、[Wikidata](https://www.wikidata.org/)（CC0）与 [WordNet 3.1](https://wordnet.princeton.edu/)；内置 pdf.js 为 Apache-2.0、JSZip 为 MIT。完整署名见 [DATA-LICENSES.md](DATA-LICENSES.md)。
+| 数据 | 来源 | 许可 |
+|---|---|---|
+| ECDICT 英汉词典 | [skywind3000/ECDICT](https://github.com/skywind3000/ECDICT) | MIT |
+| 实体词表 | Wikidata | CC0 |
+| 词源/同义词等 | WordNet 等公开数据 | 各自许可 |
+| 代码 | 本仓库 | MIT |
 
-> 关于本源码快照：二进制资产（PNG 图标、pdf.js CMap 字表）未包含在 git 树中；Chrome 显示默认图标，CJK 字体 PDF 渲染保真度可能降低。详见 [docs/BINARY-ASSETS.md](docs/BINARY-ASSETS.md)。个人例句文件以空文件发布——你自己的例句积累只属于你。
+> GitHub 仓库版将全量词典拆为 `ecdict-full.json` + `ecdict-full-2.json` 两个文件发布（单文件超平台上限），加载器会自动合并；Release zip 与仓库版行为一致。
+
+## 开发
+
+```bash
+git clone https://github.com/takajie6223-cloud/english-news-vocabulary.git
+cd english-news-vocabulary
+node test/upgrade-v210.test.mjs   # v2.1.0 全链路验收（24 项）
+node test/regression.test.mjs     # 回归套件（20 项）
+node test/sw-lookup.test.mjs      # 查词/SRS 套件（50 项）
+```
+
+架构：MV3 Service Worker（`src/background/` 8 模块）+ 内容脚本打包（`dist/content.js`，源在 `src/content/` 15 模块）+ 侧栏（`src/sidepanel/`）+ 离屏音频（`src/offscreen/`）+ 阅读器（`src/pdf/`、`src/epub/`）。
 
 ## 路线图
 
-- [ ] 上架 Chrome 网上应用店
-- [ ] 本 README 补真实截图与演示 GIF
-- [ ] 更多视频站适配
-- [ ] 收藏句听写模式
+- [ ] Chrome 网上应用店上架
+- [ ] Firefox 适配
+- [ ] 更多站点适配（Netflix 等）
+- [ ] 生词本云同步（可选、端到端加密）
 
 ## 参与贡献
 
-欢迎 Issue 与 PR——附上出问题的词和页面 URL 的报告最有帮助。零构建纯 JS：改完重载扩展即可验证。
-
-## 常见问题
-
-**加载扩展时报错「清单文件缺失或不可读」怎么办？**
-几乎都是选错了文件夹层级。重新点「加载已解压的扩展程序」，选择**直接包含 `manifest.json` 的文件夹**（GitHub 下载解压后是 `english-news-vocabulary-main`，git 克隆后是 `english-news-vocabulary`），不要选它的上级目录，也不要选里面的 `src`。
-
-**装好后双击单词没反应？**
-先确认扩展已启用且工具栏图标可见；然后在页面上右键，看是否有「在本站启用」选项（非内置站点需要手动启用一次，或在设置里开全站模式）。仍无反应时，到 `chrome://extensions` 点插件卡片上的刷新图标，再刷新网页。部分站点双击会先触发整词选中，稍等气泡弹出即可。
-
-**图标为什么是默认的拼图图标？**
-本仓库未包含 PNG 图标等二进制资产（见上文「数据与许可」说明），Chrome 会显示默认图标。功能完全不受影响；想恢复自定义图标的方法写在 [docs/BINARY-ASSETS.md](docs/BINARY-ASSETS.md)。
-
-**第一次查词有点慢？**
-全量词典层是按需懒加载的，第一次命中会稍慢，之后就是毫秒级。常用词层开箱即快（约 100ms）。
-
-**离线能用吗？**
-能——词典、短语、实体、例句、复习全部本地。在线源只补充整句翻译，断网时自动降级，不影响查词和复习。
-
-**支持哪些站点？**
-内置近百家英文新闻/视频站；其他站点右键「在本站启用」，或设置里开全站模式。
-
-**能推 Anki 吗？**
-能——AnkiConnect 直推（标签筛选、重复检测），另有 CSV/TSV/Quizlet/JSONL 导出。AnkiConnect 需要 Anki 桌面版保持开启，并在设置页开启推送。
-
-**我的生词本数据存在哪里？会上传吗？**
-存在你本机浏览器的本地存储里，不上传任何服务器。换电脑时可用侧栏的 JSON 导出/导入迁移。
-
-**更新插件会丢生词吗？**
-不会。生词本在浏览器本地存储中，与插件文件夹分开；覆盖文件夹后点刷新即可。稳妥起见更新前导出一次 JSON 备份。
+Issue、PR 都欢迎 —— 尤其是站点适配、词典纠错、翻译质量反馈。如果它帮你省了查词的时间，点个 ⭐ 就是最大的支持。
 
 ---
 
 <div align="center">
 
-**如果这个插件让英文新闻更好读了，点一颗 ⭐ 能让更多学习者找到它。**
-
-为从真实新闻里学英语的人而做——不是背单词表。
+**[⬆ 回到顶部](#-新闻取词生词本)** · MIT License · Made for English learners who read real news
 
 </div>

@@ -12,64 +12,37 @@
 //      （aria-selected=当前章 / aria-activedescendant=键盘候选）；目录解析对齐 PDF 的
 //      disabled 防御降级（无 href / 解析不到 spine 的条目灰显不可点，键盘候选跨过）。
 
-// —— R29：把取词气泡的深色跟随桥接到阅读器主题（与 PDF viewer 同款机制）——
-// 取词气泡由本页加载的 ../content/content.js 负责（与新闻站同一份代码、同一套视觉），
-// 它按 window.matchMedia('(prefers-color-scheme: dark)') 给气泡挂 .rv-dark，只认系统主题。
-// 阅读器另有手动深色开关（body.theme-dark / theme-light，右上角 🌙）。这里把该查询包一层：
-// 命中的 mq 以「阅读器主题优先、未手动选择时回落系统」，主题变化（手动切换或系统切换）
-// 时对外发 change——content.js 取到的就是这层 mq，气泡深色随阅读器开关实时同步。
-// viewer.html 里本模块先于 content.js 装载（module 与 defer 同按文档顺序在解析后执行，
-// R29 起 content.js 改 defer），保证 content.js 首次取 mq 时拿到的已是桥接层。
-const RV_THEME_Q = '(prefers-color-scheme: dark)';
-window.__rvViewerTheme = (function () {
-  const nativeM = typeof window.matchMedia === 'function' ? window.matchMedia.bind(window) : null;
-  let nativeMq = null;
-  try { nativeMq = nativeM ? nativeM(RV_THEME_Q) : null; } catch (_) { nativeMq = null; }
-  const listeners = [];
-  function compute() {
-    try {
-      const b = document.body;
-      if (b && b.classList.contains('theme-dark')) return true;
-      if (b && b.classList.contains('theme-light')) return false;
-    } catch (_) {}
-    return !!(nativeMq && nativeMq.matches); // 未手动选择：跟随系统
-  }
-  const mq = {
-    media: RV_THEME_Q,
-    matches: compute(),
-    onchange: null,
-    addEventListener: function (type, fn) { if (type === 'change' && typeof fn === 'function') listeners.push(fn); },
-    removeEventListener: function (type, fn) { const i = listeners.indexOf(fn); if (i >= 0) listeners.splice(i, 1); },
-    addListener: function (fn) { listeners.push(fn); },
-    removeListener: function (fn) { const i = listeners.indexOf(fn); if (i >= 0) listeners.splice(i, 1); },
-    dispatchEvent: function () { return false; },
-  };
-  function refresh() {
-    const m = compute();
-    if (m === mq.matches) return;
-    mq.matches = m;
-    const ev = { matches: m, media: RV_THEME_Q };
-    for (let i = 0; i < listeners.length; i++) { try { listeners[i](ev); } catch (_) {} }
-    try { if (typeof mq.onchange === 'function') mq.onchange(ev); } catch (_) {}
-  }
-  // 系统主题变化也要透传进来（手动没选过颜色时两边都跟随系统）
-  try { if (nativeMq && nativeMq.addEventListener) nativeMq.addEventListener('change', refresh); } catch (_) {}
-  window.matchMedia = function (q) { return String(q) === RV_THEME_Q ? mq : (nativeM ? nativeM(q) : mq); };
-  return { refresh: refresh, matches: function () { return mq.matches; } };
-})();
+// —— R29：把取词气泡的深色跟随桥接到阅读器主题（共享 ../lib/viewer-common.js）——
+import {
+  initViewerTheme,
+  initTocResizer,
+  createTocController,
+  createSearchController,
+  installKeyboardRouter,
+} from '../lib/viewer-common.js';
+window.__rvViewerTheme = initViewerTheme();
 
 const $ = (id) => document.getElementById(id);
 const readerEl = $('reader');
 const scrollEl = $('scroll');
 
+const EPUB_BLOB_LRU_MAX = 40;
+const blobLru = new Map(); // url -> { page, last }
+const pathToBlobUrl = new Map(); // zipPath -> blobUrl
+let blobTick = 0;
+
 const state = {
   zip: null,
-  sections: [], // {el, path}
+  sections: [], // { el, path, baseDir, loaded, promise }
+  observer: null,
+  pathToIndex: new Map(),
   blobUrls: [],
   bookKey: '', // 1.6：位置记忆键的种子（zip 内书名，取不到用文件名）
   currentSection: 0, // 1.6：视口中线所在章节下标
   tocEntries: [], // 1.6：目录抽屉条目 {label, secIdx, frag}
 };
+let epubBookGen = 0;
+let pendingSecJump = null; // { secIdx, frag }
 
 // —— 1.6：动态 HTML 一律先转义，防止书名/目录标签里的内容变成标签——
 function escapeHtml(s) {
@@ -101,7 +74,16 @@ function showError(title, detail) {
 }
 
 function resetBook() {
+  epubBookGen++;
+  pendingSecJump = null;
+  if (state.observer) {
+    try { state.observer.disconnect(); } catch (_) {}
+    state.observer = null;
+  }
   state.sections = [];
+  blobLru.forEach(function (_meta, u) { try { URL.revokeObjectURL(u); } catch (_) {} });
+  blobLru.clear();
+  pathToBlobUrl.clear();
   state.blobUrls.forEach(function (u) { try { URL.revokeObjectURL(u); } catch (_) {} });
   state.blobUrls = [];
   state.bookKey = ''; // 1.6
@@ -206,12 +188,29 @@ async function zipText(path) {
   return f.async('string');
 }
 
-async function zipImageToBlobUrl(path) {
+async function zipImageToBlobUrl(path, pageIdx) {
+  const existing = pathToBlobUrl.get(path);
+  if (existing && blobLru.has(existing)) {
+    blobLru.set(existing, { page: pageIdx || 0, last: ++blobTick });
+    return existing;
+  }
   const f = state.zip.file(path);
   if (!f) return '';
   const blob = await f.async('blob');
   const url = URL.createObjectURL(blob);
-  state.blobUrls.push(url);
+  pathToBlobUrl.set(path, url);
+  blobLru.set(url, { page: pageIdx || 0, last: ++blobTick });
+  while (blobLru.size > EPUB_BLOB_LRU_MAX) {
+    let oldestUrl = null;
+    let oldestTick = Infinity;
+    blobLru.forEach(function (meta, u) {
+      if (meta.last < oldestTick) { oldestTick = meta.last; oldestUrl = u; }
+    });
+    if (!oldestUrl) break;
+    blobLru.delete(oldestUrl);
+    pathToBlobUrl.forEach(function (u, p) { if (u === oldestUrl) pathToBlobUrl.delete(p); });
+    try { URL.revokeObjectURL(oldestUrl); } catch (_) {}
+  }
   return url;
 }
 
@@ -228,7 +227,7 @@ function sanitizeDoc(doc) {
   });
 }
 
-async function rewriteAssets(doc, baseDir) {
+async function rewriteAssets(doc, baseDir, secIdx) {
   // 图片：img[src] 与 svg image[href|xlink:href] → zip 内文件 blob URL
   const imgs = doc.querySelectorAll('img');
   for (const img of imgs) {
@@ -236,7 +235,7 @@ async function rewriteAssets(doc, baseDir) {
     if (!src || /^data:/i.test(src)) continue;
     if (/^https?:/i.test(src)) { img.removeAttribute('src'); continue; } // 外链图直接丢弃，防止混合加载
     try {
-      const url = await zipImageToBlobUrl(resolvePath(baseDir, src));
+      const url = await zipImageToBlobUrl(resolvePath(baseDir, src), secIdx);
       if (url) img.setAttribute('src', url);
       else img.remove();
     } catch (_) { img.remove(); }
@@ -249,7 +248,11 @@ async function rewriteAssets(doc, baseDir) {
   // 内部章节链接 → 页内锚点；外部链接新窗口
   doc.querySelectorAll('a[href]').forEach(function (a) {
     const href = a.getAttribute('href') || '';
-    if (/^https?:/i.test(href)) { a.setAttribute('target', '_blank'); return; }
+    if (/^https?:/i.test(href)) {
+      a.setAttribute('target', '_blank');
+      a.setAttribute('rel', 'noopener noreferrer');
+      return;
+    }
     const target = resolvePath(baseDir, href);
     const frag = String(href).split('#')[1] || '';
     const idx = state.pathToIndex.get(target);
@@ -262,19 +265,26 @@ async function rewriteAssets(doc, baseDir) {
   });
 }
 
-// —— 1.6：章节跳转（目录抽屉与书内锚点共用）——
-function jumpToSection(secIdx, frag) {
-  const sec = state.sections[secIdx] && state.sections[secIdx].el;
-  if (!sec) return;
-  let target = sec;
-  if (frag) {
-    try {
-      const inner = sec.querySelector('[id="' + CSS.escape(frag) + '"]');
-      if (inner) target = inner;
-    } catch (_) {}
+// —— 1.6：章节跳转（目录抽屉与书内锚点共用，懒加载对齐）——
+async function jumpToSection(secIdx, frag) {
+  const sec = state.sections[secIdx];
+  if (!sec || !sec.el) return;
+  pendingSecJump = { secIdx: secIdx, frag: frag || '' };
+  closeBubbleViaScroll();
+  sec.el.scrollIntoView({ behavior: 'auto', block: 'start' });
+  await loadChapter(secIdx);
+  if (pendingSecJump && pendingSecJump.secIdx === secIdx) {
+    let target = sec.el;
+    if (pendingSecJump.frag) {
+      try {
+        const inner = sec.el.querySelector('[id="' + CSS.escape(pendingSecJump.frag) + '"]');
+        if (inner) target = inner;
+      } catch (_) {}
+    }
+    pendingSecJump = null;
+    target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    updateProgress();
   }
-  closeBubbleViaScroll(); // R9：章节切换即关取词气泡（目标已在对齐位置时不会有滚动事件，手动补发）
-  target.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
 // —— 目录抽屉（1.6：替代 1.5 的下拉框；解析不出目录时入口保持隐藏）——
@@ -307,58 +317,78 @@ function renderTocList() {
   // aria-selected 初值 false，由 updateTocHighlight 与当前章同源维护（当前章=选中项）；
   // disabled（无 href/解析不到 spine）条目灰显不可点，对齐 PDF 大纲条目防御式降级。
   list.innerHTML = state.tocEntries.map(function (en, i) {
-    return '<button id="toc-item-' + i + '" role="option" aria-selected="false" class="toc-item' + (en.disabled ? ' disabled' : '') + '" data-idx="' + i + '" type="button" title="' + escapeHtml(en.label) + '">' + escapeHtml(en.label.slice(0, 80)) + '</button>';
+    return '<button id="toc-item-' + i + '" role="option" aria-selected="false" class="toc-item' + (en.disabled ? ' disabled' : '') + '" data-idx="' + i + '" data-key="' + i + '" type="button" title="' + escapeHtml(en.label) + '">' + escapeHtml(en.label.slice(0, 80)) + '</button>';
   }).join('');
   updateTocHighlight(); // R37：aria-selected/.active 与当前章同源刷新
 }
 $('toc-btn').addEventListener('click', openToc);
 $('toc-close').addEventListener('click', function () { closeToc(); });
 $('toc-backdrop').addEventListener('click', function () { closeToc(); });
-$('toc-list').addEventListener('click', function (e) {
-  const b = e.target.closest && e.target.closest('.toc-item');
-  if (!b || b.classList.contains('disabled')) return; // R37：灰显条目不可点
-  activateTocEntry(Number(b.dataset.idx)); // R37：与键盘 Enter 共用「跳章+关抽屉」同一条链路
-});
-// Esc 关抽屉（1.7：目录与搜索抽屉都响应；取词气泡的 Esc 归 content.js，互不影响）
-document.addEventListener('keydown', function (e) {
-  if (e.key !== 'Escape') return;
-  if (!$('toc-drawer').hidden) closeToc();
-  else if (!$('search-drawer').hidden) closeSearchDrawer();
+createTocController({
+  tocEl: $('toc-list'),
+  getEntries: function () {
+    return Array.from($('toc-list').querySelectorAll('.toc-item:not(.disabled)'));
+  },
+  getCurrentKey: function () {
+    const i = state.tocEntries.findIndex(function (en) { return !en.disabled && en.secIdx === state.currentSection; });
+    return i >= 0 ? String(i) : null;
+  },
+  onActivate: function (key) {
+    activateTocEntry(Number(key));
+  },
 });
 
-// R20：t/T 开合目录抽屉（与 PDF 阅读器快捷键口径统一；t 此前无占用，字号 A−/A+ 只有
-// 按钮没有键盘绑定，互不干扰。输入框聚焦时不劫持（对齐 PDF 侧的 INPUT/TEXTAREA/SELECT
-// /contentEditable 守卫），带修饰键的组合也不劫持；无目录的书 openToc 内部直接返回 →
-// 无操作不报错。）
-// R37：主 keydown 前置分支——抽屉可见时 ↑/↓/Home/End/Enter 优先交给目录键盘候选导航
-// （handleTocKeys 返回 true=已消费，preventDefault 后返回；false 直落下方既有 t/T 分支）。
-// 前置分支与主监听共用同一套焦点/修饰键守卫（搜索框聚焦时 ↑/↓ 不劫持输入），避免两处
-// 守卫日后漂移；这五个键此前无任何绑定，抽屉关闭时本分支零参与（handleTocKeys 内部还有
-// drawer hidden 二次守卫），抽屉开着也不挤压 t 开合与既有 Esc 关抽屉——原样直落原链路，
-// 零回归。实现与注释对齐 PDF viewer.js 的 R30 同名区块。
-document.addEventListener('keydown', function (e) {
-  const tgt = e.target;
-  if (tgt && (tgt.tagName === 'INPUT' || tgt.tagName === 'TEXTAREA' || tgt.tagName === 'SELECT' || tgt.isContentEditable)) return;
-  if (e.ctrlKey || e.metaKey || e.altKey) return;
-  if (handleTocKeys(e)) { e.preventDefault(); return; } // R37：目录键盘导航前置分支
-  if (e.key === 'ArrowLeft') {
-    if (state.sections.length && state.currentSection > 0) {
-      jumpToSection(state.currentSection - 1);
+installKeyboardRouter({
+  isTocFocused: function () {
+    const d = $('toc-drawer');
+    return !!(d && !d.hidden);
+  },
+  onTocKey: function (e) {
+    if (e.key === 'Escape') {
+      closeToc();
       e.preventDefault();
+      return true;
     }
-    return;
-  }
-  if (e.key === 'ArrowRight') {
-    if (state.sections.length && state.currentSection + 1 < state.sections.length) {
-      jumpToSection(state.currentSection + 1);
+    if (handleTocKeys(e)) {
       e.preventDefault();
+      return true;
     }
-    return;
-  }
-  if (e.key !== 't' && e.key !== 'T') return;
-  if ($('toc-drawer').hidden) openToc();
-  else closeToc();
-  e.preventDefault();
+    return false;
+  },
+  onSearchShortcut: function () {
+    const inp = $('search-input');
+    if (!inp) return;
+    inp.focus();
+    try { inp.select(); } catch (_) {}
+  },
+  onPageKey: function (e) {
+    if (e.key === 'Escape') {
+      if (!$('search-drawer').hidden) { closeSearchDrawer(); e.preventDefault(); return true; }
+      return false;
+    }
+    if (e.ctrlKey || e.metaKey || e.altKey) return false;
+    if (e.key === 'ArrowLeft') {
+      if (state.sections.length && state.currentSection > 0) {
+        jumpToSection(state.currentSection - 1);
+        e.preventDefault();
+      }
+      return true;
+    }
+    if (e.key === 'ArrowRight') {
+      if (state.sections.length && state.currentSection + 1 < state.sections.length) {
+        jumpToSection(state.currentSection + 1);
+        e.preventDefault();
+      }
+      return true;
+    }
+    if (e.key === 't' || e.key === 'T') {
+      if ($('toc-drawer').hidden) openToc();
+      else closeToc();
+      e.preventDefault();
+      return true;
+    }
+    return false;
+  },
 });
 
 // ========================= R37：目录抽屉键盘导航（对齐 PDF R30） =========================
@@ -496,70 +526,16 @@ function updateTocHighlight() {
 // 拦掉 pointer 兼容手势链路，防止拖拽把手误触取词/气泡；拖拽中 body.toc-resizing
 // 置 user-select:none，扫过目录条目/章节文本也不会划选出词。
 const TOC_WIDTH_KEY = 'rv:epub:tocw'; // 宽度记忆键（全局像素值）
-const TOC_W_DEFAULT = 320;           // 与 viewer.css #toc-drawer width 默认值一致（min(320px, 84vw)）
 const TOC_W_MIN = 180;               // 最窄 180px
 const TOC_W_MAX_RATIO = 0.5;         // 最宽不超过视口 50%（窗口过窄时仍保底 min）
 
-function tocMaxWidth() {
-  return Math.max(TOC_W_MIN, Math.floor(window.innerWidth * TOC_W_MAX_RATIO));
-}
-// 非法值钳制：非数字 → 默认宽；<180 → 180；>视口 50% → 视口 50%（视口过窄时 min 兜底）
-function tocClampWidth(w) {
-  w = Number(w);
-  if (!isFinite(w) || w <= 0) return TOC_W_DEFAULT;
-  return Math.min(Math.max(Math.round(w), TOC_W_MIN), tocMaxWidth());
-}
-// 启动/无记忆时：读记忆并写 inline width；无合法数字记忆 → 清 inline 恢复 CSS 默认宽
-// （清除 localStorage 后重开即回默认宽 320px；非法值钳制后生效，不回默认）
-function tocApplySavedWidth() {
-  const d = $('toc-drawer');
-  let w = null;
-  try { w = Number(localStorage.getItem(TOC_WIDTH_KEY)); } catch (_) { w = NaN; }
-  if (isFinite(w) && w > 0) d.style.width = tocClampWidth(w) + 'px';
-  else d.style.width = '';
-}
-function tocSaveWidth(w) {
-  try { localStorage.setItem(TOC_WIDTH_KEY, String(tocClampWidth(w))); } catch (_) {}
-}
-(function initTocResizer() {
-  const d = $('toc-drawer');
-  const h = $('toc-resizer');
-  if (!d || !h) return;
-  tocApplySavedWidth();
-  let dragging = false;
-  let startX = 0;
-  let startW = 0;
-  h.addEventListener('pointerdown', function (e) {
-    if (!e.isPrimary || d.hidden) return;
-    e.preventDefault(); // 拦掉 pointer→mouse 兼容事件（mousedown 不触发 content.js 取词手势）
-    e.stopPropagation(); // 本页有 content.js：把手上的按下不外泄，气泡/取词零误触
-    dragging = true;
-    startX = e.clientX;
-    startW = d.getBoundingClientRect().width;
-    document.body.classList.add('toc-resizing'); // user-select:none + 把手高亮线
-    try { h.setPointerCapture(e.pointerId); } catch (_) {} // 拖出把手/窗口仍持续收 pointermove
-  });
-  h.addEventListener('pointermove', function (e) {
-    if (!dragging) return;
-    e.preventDefault();
-    // 抽屉左缘贴屏幕左（left:0），把手在右缘：目标宽 = 起始宽 + 指针水平位移
-    d.style.width = tocClampWidth(startW + (e.clientX - startX)) + 'px';
-  });
-  function finish(e) {
-    if (!dragging) return;
-    dragging = false;
-    document.body.classList.remove('toc-resizing');
-    try { h.releasePointerCapture(e.pointerId); } catch (_) {}
-    tocSaveWidth(parseFloat(d.style.width) || startW); // pointerup 落盘（已钳制）
-  }
-  h.addEventListener('pointerup', finish);
-  h.addEventListener('pointercancel', finish);
-  // 双层窗口/缩放改变视口后，记忆宽可能超出新的 50% 上限 → 重钳防破布局
-  window.addEventListener('resize', function () {
-    const cur = parseFloat(d.style.width);
-    if (isFinite(cur) && cur > 0) d.style.width = tocClampWidth(cur) + 'px';
-  });
-})();
+initTocResizer({
+  resizerEl: $('toc-resizer'),
+  drawerEl: $('toc-drawer'),
+  storageKey: TOC_WIDTH_KEY,
+  minW: TOC_W_MIN,
+  maxW: Math.max(TOC_W_MIN, Math.floor(window.innerWidth * TOC_W_MAX_RATIO)),
+});
 
 // —— 目录解析：EPUB3 nav / EPUB2 NCX → 抽屉条目 ——
 function buildToc(opf, manifest, baseDir) {
@@ -625,23 +601,98 @@ function buildToc(opf, manifest, baseDir) {
   })();
 }
 
-async function openEpub(file) {
+async function loadChapter(i) {
+  const gen = epubBookGen;
+  const secObj = state.sections[i];
+  if (!secObj || secObj.loaded) return secObj;
+  if (secObj.promise) return secObj.promise;
+
+  secObj.promise = (async function () {
+    try {
+      let html = '';
+      try { html = await zipText(secObj.path); } catch (_) { return secObj; }
+      if (gen !== epubBookGen) return secObj;
+      const doc = new DOMParser().parseFromString(html, 'text/html');
+      sanitizeDoc(doc);
+      await rewriteAssets(doc, secObj.baseDir, i);
+      if (gen !== epubBookGen) return secObj;
+      const sec = secObj.el;
+      sec.innerHTML = doc.body ? doc.body.innerHTML : '';
+      sec.classList.remove('epub-ch-placeholder');
+      sec.addEventListener('click', function (e) {
+        const a = e.target.closest && e.target.closest('a[data-frag]');
+        if (!a) return;
+        e.preventDefault();
+        const frag = a.dataset.frag || '';
+        const m = (a.getAttribute('href') || '').match(/^#epub-ch-(\d+)/);
+        const targetIdx = m ? Number(m[1]) : i;
+        jumpToSection(targetIdx, frag);
+      });
+      secObj.loaded = true;
+      if (pendingSecJump && pendingSecJump.secIdx === i) {
+        let target = sec;
+        if (pendingSecJump.frag) {
+          try {
+            const inner = sec.querySelector('[id="' + CSS.escape(pendingSecJump.frag) + '"]');
+            if (inner) target = inner;
+          } catch (_) {}
+        }
+        pendingSecJump = null;
+        try { target.scrollIntoView({ behavior: 'auto', block: 'start' }); } catch (_) {}
+      }
+    } catch (_) {
+    } finally {
+      secObj.promise = null;
+    }
+    return secObj;
+  })();
+
+  return secObj.promise;
+}
+
+function buildPlaceholders(chapterPaths) {
+  for (let i = 0; i < chapterPaths.length; i++) {
+    const p = chapterPaths[i];
+    const baseDir = p.includes('/') ? p.slice(0, p.lastIndexOf('/') + 1) : '';
+    const sec = document.createElement('section');
+    sec.className = 'epub-ch epub-ch-placeholder';
+    sec.id = 'epub-ch-' + i;
+    sec.setAttribute('data-sec', String(i));
+    readerEl.appendChild(sec);
+    state.sections.push({ el: sec, path: p, baseDir: baseDir, loaded: false, promise: null });
+  }
+  if (typeof IntersectionObserver !== 'undefined') {
+    state.observer = new IntersectionObserver(function (entries) {
+      for (let i = 0; i < entries.length; i++) {
+        if (!entries[i].isIntersecting) continue;
+        const idx = Number(entries[i].target.getAttribute('data-sec'));
+        if (isFinite(idx)) loadChapter(idx).catch(function () {});
+      }
+    }, { root: scrollEl, rootMargin: '800px 0px' });
+    state.sections.forEach(function (s) { state.observer.observe(s.el); });
+  }
+}
+
+async function openEpubBuffer(buf, displayName, bookKeySeed) {
   resetBook();
+  const gen = epubBookGen;
   hideWelcome();
   setLoadState('解析中…');
   try {
-    const buf = await file.arrayBuffer();
     const JSZipCtor = window.JSZip;
     if (!JSZipCtor) throw new Error('JSZip 未加载');
     state.zip = await JSZipCtor.loadAsync(buf);
+    if (gen !== epubBookGen) return;
 
     const containerXml = await zipText('META-INF/container.xml');
+    if (gen !== epubBookGen) return;
     const container = new DOMParser().parseFromString(containerXml, 'application/xml');
     const rootfile = container.querySelector('rootfile');
     const opfPathRaw = rootfile ? rootfile.getAttribute('full-path') || '' : '';
     if (!opfPathRaw) throw new Error('container.xml 缺少 rootfile（不是标准 epub？）');
     const opfPath = resolvePath('', opfPathRaw);
     const opfXml = await zipText(opfPath);
+    if (gen !== epubBookGen) return;
     const opf = new DOMParser().parseFromString(opfXml, 'application/xml');
     const baseDir = opfPath.includes('/') ? opfPath.slice(0, opfPath.lastIndexOf('/') + 1) : '';
 
@@ -661,12 +712,13 @@ async function openEpub(file) {
       return r.getAttribute('idref');
     });
 
+    const fallbackName = String(displayName || 'ePub').replace(/\.epub$/i, '');
     const title = opf.getElementsByTagName('dc:title')[0] || opf.querySelector('title');
     const author = opf.getElementsByTagName('dc:creator')[0] || opf.querySelector('creator');
-    const bookTitle = (title && title.textContent || file.name.replace(/\.epub$/i, '')).trim();
+    const bookTitle = (title && title.textContent || fallbackName).trim();
     setTitle(bookTitle);
-    // 1.6：记忆键用 zip 内书名（取不到回退文件名），同一本书换文件名也能续上
-    state.bookKey = bookTitle || file.name;
+    // 1.6：记忆键用 zip 内书名（取不到回退文件名/URL），同一本书换文件名也能续上
+    state.bookKey = bookTitle || String(bookKeySeed || displayName || '');
 
     if (title || author) {
       const t = document.createElement('h1');
@@ -693,39 +745,15 @@ async function openEpub(file) {
     }
     if (!chapterPaths.length) throw new Error('没有可显示的章节（epub 内容缺失？）');
 
-    for (let i = 0; i < chapterPaths.length; i++) {
-      setLoadState('解析中 ' + (i + 1) + '/' + chapterPaths.length);
-      const path = chapterPaths[i];
-      let html = '';
-      try { html = await zipText(path); } catch (_) { continue; }
-      const doc = new DOMParser().parseFromString(html, 'text/html');
-      sanitizeDoc(doc);
-      await rewriteAssets(doc, path.includes('/') ? path.slice(0, path.lastIndexOf('/') + 1) : '');
-      const sec = document.createElement('section');
-      sec.className = 'epub-ch';
-      sec.id = 'epub-ch-' + i;
-      sec.innerHTML = doc.body ? doc.body.innerHTML : html;
-      // 章内/跨章锚点跳转：href=#epub-ch-idx（rewriteAssets 重写过），frag 为章内元素 id
-      sec.addEventListener('click', function (e) {
-        const a = e.target.closest && e.target.closest('a[data-frag]');
-        if (!a) return;
-        e.preventDefault();
-        const frag = a.dataset.frag || '';
-        const m = (a.getAttribute('href') || '').match(/^#epub-ch-(\d+)/);
-        const targetSec = m && state.sections[Number(m[1])] ? state.sections[Number(m[1])].el : sec;
-        const inner = frag && targetSec.querySelector('[id="' + CSS.escape(frag) + '"]');
-        (inner || targetSec).scrollIntoView({ behavior: 'smooth', block: 'start' });
-      });
-      readerEl.appendChild(sec);
-      state.sections.push({ el: sec, path: path });
-    }
-
-    setLoadState('');
-    if (!state.sections.length) throw new Error('章节解析失败');
+    buildPlaceholders(chapterPaths);
     buildToc(opf, manifest, baseDir);
 
-    // 1.6：自动恢复上次阅读位置（滚动布局稳定后再落位，状态条提示后自动消失）
     const saved = loadSavedPos();
+    const initialSec = saved ? Math.min(state.sections.length - 1, saved.sec) : 0;
+    await loadChapter(initialSec);
+    if (gen !== epubBookGen) return;
+    setLoadState('');
+
     if (saved) {
       requestAnimationFrame(function () {
         scrollEl.scrollTop = Math.min(scrollMax(), Math.max(0, saved.ratio * scrollMax()));
@@ -741,6 +769,26 @@ async function openEpub(file) {
   } catch (e) {
     setLoadState('');
     showError('无法打开这本 ePub', String((e && e.message) || e) + '。注意：带版权加密（DRM）的书无法解析，请使用无 DRM 的 epub 文件。');
+  }
+}
+
+async function openEpub(file) {
+  const buf = await file.arrayBuffer();
+  return openEpubBuffer(buf, file.name, file.name);
+}
+
+async function loadFromUrl(url) {
+  try {
+    setLoadState('下载中…');
+    const res = await fetch(url, { credentials: 'omit' });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const buf = await res.arrayBuffer();
+    let name = '';
+    try { name = decodeURIComponent(new URL(url).pathname.split('/').pop() || ''); } catch (_) {}
+    await openEpubBuffer(buf, name || url, url);
+  } catch (e) {
+    setLoadState('');
+    showError('无法读取该 ePub', String((e && e.message) || e) + '。可能未授权访问该网站，或该文件需要登录。');
   }
 }
 
@@ -916,6 +964,10 @@ async function runEpubSearch() {
   }
   if (seq !== epubSearch.seq) return;
   epubSearch.hitCapped = hitStop;
+  epubSearch.current = 0;
+  if (typeof epubSearchCtrl !== 'undefined' && epubSearchCtrl) {
+    epubSearchCtrl.setState({ total: epubSearch.results.length, current: 0 });
+  }
   renderSearchResults();
   updateSearchMeta();
 }
@@ -965,8 +1017,7 @@ function closeSearchDrawer(instant) {
   setTimeout(function () { if (!d.classList.contains('open')) d.hidden = true; }, 200);
 }
 
-// 1.7：在已渲染的章节 DOM 里遍历文本节点定位命中词（TreeWalker 与对 querySelectorAll('*')
-// 逐个翻子文本节点等价，更快），用 Range 取坐标直接落位——不改 DOM、不依赖平滑动画时序。
+// 1.7：在已渲染的章节 DOM 里跨行内文本节点拼接检索目标词/短语，用 Range 取坐标直接落位
 function scrollToWord(secIdx, word, occ) {
   try {
     const sec = state.sections[secIdx] && state.sections[secIdx].el;
@@ -975,73 +1026,106 @@ function scrollToWord(secIdx, word, occ) {
     if (!sec || w.length < 2) return false;
     const wl = w.toLowerCase();
     const walker = document.createTreeWalker(sec, NodeFilter.SHOW_TEXT, null);
+    let full = '';
+    const segs = [];
     let node;
-    let seen = 0; // 已扫过的出现次数（单文本节点内可多次命中）
     while ((node = walker.nextNode())) {
       const t = node.textContent || '';
-      if (!t.trim()) continue;
-      const lower = t.toLowerCase();
-      let idx = lower.indexOf(wl);
-      while (idx >= 0) {
-        seen++;
-        if (seen === want) {
-          const r = document.createRange();
-          r.setStart(node, idx);
-          r.setEnd(node, Math.min(t.length, idx + wl.length));
-          const rect = r.getBoundingClientRect();
-          const sc = scrollEl.getBoundingClientRect();
-          // 内容坐标 =（词相对容器可视顶的偏移）+ 当前滚动量，与计算时刻的滚动位置无关
-          const absTop = (rect.top - sc.top) + scrollEl.scrollTop;
-          scrollEl.scrollTop = Math.max(0, absTop - 80);
-          return true;
+      if (!t) continue;
+      segs.push({ node: node, start: full.length, end: full.length + t.length });
+      full += t;
+    }
+    if (!full) return false;
+    const lower = full.toLowerCase();
+    let seen = 0;
+    let idx = lower.indexOf(wl);
+    while (idx >= 0) {
+      seen++;
+      if (seen === want) {
+        const endPos = Math.min(full.length, idx + wl.length);
+        let lo = 0;
+        let hi = segs.length - 1;
+        let si = 0;
+        while (lo <= hi) {
+          const mid = (lo + hi) >> 1;
+          if (segs[mid].end <= idx) lo = mid + 1;
+          else if (segs[mid].start > idx) hi = mid - 1;
+          else { si = mid; break; }
         }
-        idx = lower.indexOf(wl, idx + wl.length);
+        let ei = si;
+        while (ei < segs.length - 1 && segs[ei].end < endPos) ei++;
+        const sSeg = segs[si];
+        const eSeg = segs[ei];
+        if (!sSeg || !eSeg) return false;
+        const r = document.createRange();
+        r.setStart(sSeg.node, Math.max(0, idx - sSeg.start));
+        r.setEnd(eSeg.node, Math.min((eSeg.node.textContent || '').length, Math.max(0, endPos - eSeg.start)));
+        const rect = r.getBoundingClientRect();
+        const sc = scrollEl.getBoundingClientRect();
+        // 内容坐标 =（词相对容器可视顶的偏移）+ 当前滚动量，与计算时刻的滚动位置无关
+        const absTop = (rect.top - sc.top) + scrollEl.scrollTop;
+        scrollEl.scrollTop = Math.max(0, absTop - 80);
+        return true;
       }
+      idx = lower.indexOf(wl, idx + wl.length);
     }
   } catch (_) {}
   return false;
 }
 
-// 1.7：搜索框交互（≥2 字符才搜，防抖 400ms）
-let epubSearchTimer = null;
-$('search-input').addEventListener('input', function () {
-  clearTimeout(epubSearchTimer);
-  const v = this.value;
-  epubSearchTimer = setTimeout(function () {
-    epubSearch.query = v;
-    if (v.trim().length < 2) {
+// 1.7：搜索框与 prev/next 交互（via createSearchController）
+async function goToEpubResult(idx) {
+  const n = epubSearch.results.length;
+  if (!n) return;
+  const targetIdx = ((idx % n) + n) % n;
+  const r = epubSearch.results[targetIdx];
+  if (!r) return;
+  epubSearch.current = targetIdx;
+  if (typeof epubSearchCtrl !== 'undefined' && epubSearchCtrl) {
+    epubSearchCtrl.setState({ total: n, current: targetIdx });
+  }
+  updateSearchMeta();
+  await loadChapter(r.secIdx);
+  if (!scrollToWord(r.secIdx, epubSearch.query.trim(), r.occurrence)) jumpToSection(r.secIdx);
+}
+
+const epubSearchCtrl = createSearchController({
+  inputEl: $('search-input'),
+  prevEl: $('search-prev'),
+  nextEl: $('search-next'),
+  delay: 400,
+  onSearch: function (q) {
+    epubSearch.query = q;
+    if (q.trim().length < 2) {
       epubSearch.seq++;
       epubSearch.results = [];
+      epubSearch.current = 0;
       epubSearch.chCapped = false;
       epubSearch.hitCapped = false;
       renderSearchResults();
       updateSearchMeta();
       closeSearchDrawer();
-      return;
+      return { total: 0, current: 0 };
     }
     runEpubSearch().catch(function () {});
-  }, 400);
+  },
+  onJump: function (idx) {
+    goToEpubResult(idx).catch(function () {});
+  },
 });
+
 $('search-close').addEventListener('click', function () {
-  $('search-input').value = '';
-  epubSearch.query = '';
-  epubSearch.seq++;
-  epubSearch.results = [];
-  epubSearch.chCapped = false;
-  epubSearch.hitCapped = false;
-  renderSearchResults();
-  updateSearchMeta();
-  closeSearchDrawer();
+  epubSearchCtrl.clear();
 });
 $('search-backdrop').addEventListener('click', function () { closeSearchDrawer(); });
 $('search-list').addEventListener('click', function (e) {
   const b = e.target.closest && e.target.closest('.search-item');
   if (!b) return;
-  const r = epubSearch.results[Number(b.dataset.i)];
+  const idx = Number(b.dataset.i);
+  const r = epubSearch.results[idx];
   if (!r) return;
   closeSearchDrawer();
-  // 跳章 + 尽量滚到命中词（R66：带上本章第 N 次命中序号，高频词不再恒滚首现）；词定位失败就只跳章
-  if (!scrollToWord(r.secIdx, epubSearch.query.trim(), r.occurrence)) jumpToSection(r.secIdx);
+  goToEpubResult(idx).catch(function () {});
 });
 
 // —— 打开入口 ——
@@ -1130,5 +1214,17 @@ window.__evTest = {
       hint: ($('search-hint') || {}).textContent || '',
     };
   },
+  loadedChapters: function () { return state.sections.filter(function (s) { return s.loaded; }).length; },
+  blobCacheSize: function () { return blobLru.size; },
+  loadChapter,
+  loadFromUrl,
   scrollToWord, // 1.7：受控定位（词找不到返回 false）
 };
+
+(function boot() {
+  const q = new URLSearchParams(location.search);
+  const url = q.get('url');
+  if (url && /^https?:\/\//i.test(url)) {
+    loadFromUrl(url);
+  }
+})();

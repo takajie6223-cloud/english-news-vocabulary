@@ -16,9 +16,24 @@
       </div>
     </div>
     <div class="top-actions">
+      <button class="icon-btn" id="btn-theme-toggle" title="主题切换（跟随系统/深色/浅色）" aria-label="切换主题">🌙</button>
       <button class="icon-btn" id="btn-settings" title="设置" aria-label="设置">⚙</button>
     </div>
   </header>
+
+  <nav class="sp-tabs" role="tablist" aria-label="工作区切换">
+    <button class="sp-tab active" id="tab-vocab" role="tab" aria-selected="true" type="button">生词本</button>
+    <button class="sp-tab" id="tab-companion" role="tab" aria-selected="false" type="button">✨ 当前内容伴读</button>
+  </nav>
+
+  <!-- 今日学习轻量进度条（无打扰微激励，goal=0 时自动隐藏） -->
+  <div class="today-bar hidden" id="today-bar" aria-live="polite">
+    <div class="today-bar-head">
+      <span class="today-bar-text" id="today-bar-text"></span>
+      <span class="today-bar-streak" id="today-bar-streak"></span>
+    </div>
+    <div class="today-bar-track" aria-hidden="true"><div class="today-bar-fill" id="today-bar-fill"></div></div>
+  </div>
 
   <!-- 1.6 R4 学习概览：数字卡 + 最近 7 天收藏迷你条形图（纯 div 无依赖，默认收起） -->
   <details class="overview" id="overview">
@@ -26,14 +41,11 @@
     <div class="ov-body" id="ov-body"></div>
   </details>
 
-  <!-- R45 生词本容量预警（数据健康保险）：静态容器，JS 按档位填充 class/文案并移除 hidden，
-       阈值以下 hidden 恒在（零视觉零布局影响）。背景：chrome.storage.local 单键 10MiB 配额
-       （manifest 无 unlimitedStorage，R41 压测实证 ≈3.9 万词条封顶，写满后保存静默失败），
-       ≥8MiB 琥珀 warn / ≥9MiB 红 crit 横幅提醒导出 JSON 备份并清理 -->
+  <!-- R45 生词本容量预警（数据健康保险）：manifest 已声明 unlimitedStorage，阈值仍保留作健康备份提醒（≥8MiB 琥珀 warn / ≥9MiB 红 crit） -->
   <div id="rv-stor-warn" hidden></div>
 
   <div class="toolbar">
-    <input id="search" type="search" placeholder="搜索单词 / 释义 / 例句" />
+    <input id="search" type="search" placeholder="搜索单词 / 释义 / 例句" aria-label="搜索单词、释义或例句" />
     <div class="filters" role="tablist" aria-label="生词本筛选">
       <button class="chip active" role="tab" aria-selected="true" tabindex="0" data-filter="all">全部</button>
       <button class="chip" role="tab" aria-selected="false" tabindex="-1" data-filter="due">待复习</button>
@@ -76,6 +88,7 @@
     </div>
     <div class="toolbar-row">
       <button class="btn primary" id="btn-review">开始复习</button>
+      <button class="btn" id="btn-review-mistakes" type="button" title="错题/易混对比练：专项复习多次遗忘（≥2次）或易混词">错题/易混</button>
       <!-- R14 批量操作：进入批量模式后每行行首出现 checkbox，底部浮出批量操作条（删除/标掌握/推送 Anki）；与复习模式互斥 -->
       <button class="btn" id="btn-batch" aria-pressed="false" title="批量模式：勾选词条后批量删除 / 标为已掌握 / 推送 Anki（再点或按 Esc 退出）">批量</button>
       <div class="menu-wrap">
@@ -120,15 +133,17 @@
           <button class="menu-item" id="btn-export-words" title="纯单词列表：每行一个词（可勾选去重），适合打印/自查">纯单词表</button>
           <!-- 1.6 R4：JSON 全量备份 + 导入恢复（同词自动合并，updatedAt 新者胜） -->
           <button class="menu-item" id="btn-export-json" title="全量备份（含复习进度），可用于换机/恢复">JSON 备份</button>
-          <label class="menu-item" id="menu-import" title="选择本插件导出的 JSON 备份；同词合并，其余追加">
+          <label class="menu-item" id="menu-import" role="button" tabindex="0" title="选择本插件导出的 JSON 备份；同词合并，其余追加">
             导入备份
             <input type="file" id="import-file" accept=".json,application/json" hidden />
           </label>
           <!-- R15：JSONL 导入（与「导出 JSONL」成对；逐行完整词条，同词合并口径与 JSON 备份一致） -->
-          <label class="menu-item" id="menu-import-jsonl" title="选择本插件导出的 JSONL（逐行一个词条）；同词合并，其余追加">
+          <label class="menu-item" id="menu-import-jsonl" role="button" tabindex="0" title="选择本插件导出的 JSONL（逐行一个词条）；同词合并，其余追加">
             导入 JSONL
             <input type="file" id="import-jsonl" accept=".jsonl,.ndjson,application/x-ndjson" hidden />
           </label>
+          <button class="menu-item" id="btn-export-obsidian" title="导出带 YAML Frontmatter 与 Callout 的 Obsidian Markdown 笔记">Obsidian MD</button>
+          <button class="menu-item" id="btn-merge-lemmas" title="扫描生词本中的同词形重复项（如 running/ran → run），合并多语境例句与标签并保留最高记忆稳定度">合并同词形重复项</button>
         </div>
       </div>
     </div>
@@ -147,6 +162,34 @@
   </div>
 
   <main id="list" class="list"></main>
+
+  <section id="companion" class="companion hidden" aria-label="当前内容 AI 伴读">
+    <div class="cmp-card">
+      <div class="cmp-head">
+        <div class="cmp-ctx-meta" id="cmp-ctx-meta"><span class="cmp-badge">📄 网页</span><span class="cmp-title">点击「读取当前页」同步上下文</span></div>
+        <button class="btn-mini" id="btn-cmp-refresh" type="button">读取当前页</button>
+      </div>
+      <p class="cmp-status" id="cmp-status"></p>
+      <textarea id="cmp-text" class="cmp-textarea" rows="5" placeholder="自动同步文章正文、X Thread 或视频字幕片段，也可在此手动粘贴英文段落进行拆解…"></textarea>
+      <div class="cmp-actions">
+        <button class="btn primary" id="btn-cmp-brief" type="button">CEFR 词汇简报</button>
+        <button class="btn" id="btn-cmp-syntax" type="button">句法拆解</button>
+        <button class="btn" id="btn-cmp-spoken" type="button">口语/俚语</button>
+        <button class="btn" id="btn-cmp-speak" type="button">🔊 朗读</button>
+        <button class="btn" id="btn-cmp-record" type="button">🎙 开始跟读录音</button>
+        <button class="btn hidden" id="btn-cmp-save-shadow" type="button">💾 存为跟读卡</button>
+      </div>
+      <audio id="cmp-shadow-audio" class="cmp-shadow-audio hidden" controls></audio>
+    </div>
+    <div class="cmp-card">
+      <h3 class="cmp-sec-title">📊 Pre-Read 难度与术语简报</h3>
+      <div id="cmp-brief-body"><p class="cmp-muted">读取当前页后自动分析词汇密度、CEFR 等级与未收藏关键词。</p></div>
+    </div>
+    <div class="cmp-card">
+      <h3 class="cmp-sec-title">🧠 AI 语法与地道表达解析</h3>
+      <div id="cmp-ai-out"><p class="cmp-muted">点击上方「句法拆解」或「口语/俚语」查看逐句解析（点击术语芯片可直接查词收藏）。</p></div>
+    </div>
+  </section>
 
   <!-- R14 批量操作条：批量模式下固定侧栏底部浮出（body.batch-mode 预留 padding，不遮内容）；
        「全选」勾选当前筛选结果全部词条（含分批未渲染的跨批词条），其余按钮在已选 0 项时禁用 -->
@@ -189,11 +232,12 @@
       <p class="review-phonetic" id="review-phonetic"></p>
       <!-- R36 填空模式正面提示行：中文释义（meaning），仅填空态显示（其余形态整行隐藏，不影响旧渲染） -->
       <p class="rv-cloze-hint hidden" id="rv-cloze-hint"></p>
+      <div class="rv-quiz-choices hidden" id="rv-quiz-choices"></div>
       <!-- R35 拼写模式（settings.spellingMode，单词卡正面考拼写；拼写关/句子卡时整块隐藏）：
            出中文释义 + 输入英文拼写，input 即时前缀反馈（spell-ok/spell-bad），Enter 提交自动翻面；
            字母数提示 #spell-hint（单词「N 个字母」/多词「含空格 · N 个字符」），翻面后收起输入框 -->
       <div class="rv-spell hidden" id="rv-spell">
-        <input id="spell-input" type="text" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="拼写出对应的英文单词" />
+        <input id="spell-input" type="text" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="拼写出对应的英文单词" aria-label="拼写出对应的英文单词" />
         <div class="rv-spell-foot">
           <p class="rv-spell-hint" id="spell-hint"></p>
           <!-- R42 拼写渐进提示（拼写态/填空态共用，随 #rv-spell 显隐）：点击递进揭示目标词前缀
@@ -210,17 +254,21 @@
         <p class="review-def" id="review-def"></p>
         <p class="review-sentence" id="review-sentence"></p>
         <div class="rv-ctx-bar hidden" id="rv-ctx-bar"></div>
+        <div class="rv-enc-list hidden" id="rv-enc-list"></div>
         <div class="review-extras hidden" id="review-extras"></div>
         <!-- R19 FSRS 信息小字（纯展示）：「阶段 X/4 · 记忆强度 ease N · 节奏 M×」，毕业词显示「已毕业」；
              跟随答案区随翻面显示，句子卡同样显示（音标行为空不影响） -->
         <p class="rv-srs-line" id="review-srs"></p>
       </div>
     </div>
-    <!-- 手动朗读 / 0.75x 慢速 / 朗读例句控制条（位于卡片下方，不干扰 #review-card 几何中心点击翻面） -->
+    <!-- 手动朗读 / 0.75x 慢速 / 朗读例句 / 自动发音开关 / 原声片段控制条（位于卡片下方，不干扰 #review-card 几何中心点击翻面） -->
     <div class="rv-audio-bar hidden" id="rv-audio-bar">
-      <button class="rv-audio-btn" id="btn-rv-speak" type="button" title="朗读单词/句子">🔊 朗读</button>
+      <button class="rv-audio-btn" id="btn-rv-speak" type="button" title="朗读单词/句子（快捷键 A）">🔊 朗读</button>
       <button class="rv-audio-btn" id="btn-rv-slow" type="button" title="慢速 0.75× 重听（快捷键 R）">0.75×</button>
-      <button class="rv-audio-btn hidden" id="btn-rv-speak-ex" type="button" title="朗读例句">🔊 朗读例句</button>
+      <button class="rv-audio-btn hidden" id="btn-rv-speak-ex" type="button" title="朗读例句（快捷键 E）">🔊 朗读例句</button>
+      <button class="rv-audio-btn" id="btn-rv-auto-speak" type="button" aria-pressed="false" title="切换复习翻卡自动朗读">自动发音</button>
+      <button class="rv-audio-btn hidden" id="btn-rv-clip" type="button" title="播放捕获的视频/音频原声片段">🎬 原声片段</button>
+      <button class="rv-audio-btn hidden" id="btn-rv-clip-slow" type="button" title="0.75× 慢速播放原声片段">0.75× 原声</button>
     </div>
     <div class="review-actions">
       <button class="btn" id="btn-flip">显示答案（空格）</button>
@@ -233,6 +281,7 @@
       </div>
       <!-- 1.7 跳过这张：当前卡挪到队尾（不计入评分），快捷键 S，翻面前后都可用 -->
       <button class="btn ghost" id="btn-skip" title="这张先跳过，挪到队尾最后再出现（快捷键 S）">跳过 ⤵</button>
+      <button class="btn ghost hidden" id="btn-rv-undo" type="button" title="撤销上一张卡片的评分（快捷键 Z 或 Ctrl+Z）">↩ 撤销</button>
       <!-- R35 拼写模式开关：切换 review 内 spellMode 并写回 settings.spellingMode（saveSettings 既有链路），
            .active=开启态；进入复习时从 settings 读初值；句子卡不参与拼写（保持翻面卡形态） -->
       <button class="btn ghost" id="btn-spell" aria-pressed="false" title="拼写模式：单词卡正面出中文释义，输入英文拼写后 Enter 提交（配合自动朗读即听写模式；句子卡不受影响）">拼写</button>
@@ -241,6 +290,8 @@
       <button class="btn ghost" id="btn-cloze" aria-pressed="false" title="填空模式：单词卡正面出挖空例句与中文释义提示，输入英文原词后 Enter 提交（无例句的词与句子卡不受影响）">填空</button>
       <!-- 听写模式（Listening-First）：隐藏英文词与释义，自动朗读后输入拼写，与拼写/填空互斥 -->
       <button class="btn ghost" id="btn-dictation" aria-pressed="false" title="听写模式：隐藏英文单词与中文释义，先听发音再拼写（按 R 可 0.75× 慢速重听；句子卡不受影响）">听写</button>
+      <button class="btn ghost" id="btn-colloc-drill" aria-pressed="false" title="搭配训练：正面出常见搭配挖空（如 ____ a precedent），强化地道搭配记忆">搭配</button>
+      <button class="btn ghost" id="btn-quiz" aria-pressed="false" title="微测验：5–8 题语境填空与四选一释义辨析混合训练">微测验</button>
       <!-- 同轮错词重插开关：评「忘了」的词条自动在 3-4 张卡后重现巩固一次 -->
       <button class="btn ghost" id="btn-requeue" aria-pressed="false" title="同轮重插：评「忘了」的词条将在本轮 3–4 张后再次出现巩固一次">错词重插</button>
     </div>
@@ -256,6 +307,11 @@
     <div class="rv-again hidden" id="rv-again">
       <div class="rv-again-list" id="review-again-list"></div>
       <button class="btn ghost" id="btn-relearn-again" type="button"></button>
+    </div>
+    <div class="rv-wrapup hidden" id="rv-wrapup">
+      <button class="btn" id="btn-wrap-anki" type="button" title="将本轮未推送过的复习词增量推送到 Anki">增量推 Anki</button>
+      <button class="btn" id="btn-wrap-obsidian" type="button" title="导出本轮复习总结的 Obsidian Markdown 日报">Obsidian 日报</button>
+      <button class="btn primary" id="btn-wrap-highrisk" type="button" title="对本轮答错的高危词再巩固一轮">高危词再巩固</button>
     </div>
     <button class="btn ghost" id="btn-exit-review">退出复习</button>
   </section>

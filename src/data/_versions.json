@@ -1,6 +1,6 @@
 {
-  "generated": "2026-10-06",
-  "ext": "1.65.0",
+  "generated": "2026-12-03",
+  "ext": "1.290.0",
   "files": [
     {
       "f": "collocations.json",
@@ -10,8 +10,8 @@
     },
     {
       "f": "ecdict-common.json",
-      "kb": 9646,
-      "mtime": "2026-10-06",
+      "kb": 10221,
+      "mtime": "2026-12-03",
       "n": 49108
     },
     {
@@ -57,6 +57,12 @@
       "n": 2492
     },
     {
+      "f": "hot-dict-3500.json",
+      "kb": 517,
+      "mtime": "2026-12-03",
+      "n": 3500
+    },
+    {
       "f": "inflection.json",
       "kb": 410,
       "mtime": "2026-10-06",
@@ -73,6 +79,12 @@
       "kb": 799,
       "mtime": "2026-09-30",
       "n": null
+    },
+    {
+      "f": "slang-acronyms.json",
+      "kb": 77,
+      "mtime": "2026-12-03",
+      "n": 287
     },
     {
       "f": "synonym.json",
