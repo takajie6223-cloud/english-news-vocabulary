@@ -263,6 +263,17 @@ export function createDictEngine({ getTranslateWord, getCanLLM, getLlmEnrichWord
           for (const e of (data.e || [])) {
             if (e && e.w && !mainMap.has(e.w)) mainMap.set(e.w, e);
           }
+          // GitHub 仓库版把常用词典拆成多个文件发布（单文件超限）；本地完整版只有一个文件。
+          for (let part = 2; part <= 4; part++) {
+            try {
+              const resB = await fetch(chrome.runtime.getURL('src/data/ecdict-common-' + part + '.json'));
+              if (!resB.ok) break;
+              const dataB = await resB.json();
+              for (const e of (dataB.e || [])) {
+                if (e && e.w && !mainMap.has(e.w)) mainMap.set(e.w, e);
+              }
+            } catch (_) { break; }
+          }
         } catch (_) {}
       })();
       const lemmaJob = (async function () {
