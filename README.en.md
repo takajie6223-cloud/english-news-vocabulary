@@ -38,6 +38,16 @@ The hard part of learning English isn't finding a definition — it's **forgetti
 
 > Chrome Web Store release is in preparation. The manual install is fully featured.
 
+## Screenshots
+
+![Lookup bubble on a BBC article — 6ms local dictionary result](docs/screenshots/01-bubble.png)
+
+![YouTube dual subtitles — English line with Chinese translation](docs/screenshots/04-youtube.png)
+
+![Side-panel wordbook — today's progress, filters, FSRS review entry](docs/screenshots/02-sidepanel.png)
+
+<img src="docs/screenshots/03-popup.png" width="300" alt="Popup — quick lookup and today's stats">
+
 ## What's new in v2.1.0
 
 A full-stack upgrade; all four P0 bugs fixed with dedicated test coverage (`test/upgrade-v210.test.mjs`, 24/24 passing):
