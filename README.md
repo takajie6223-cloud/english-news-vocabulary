@@ -11,7 +11,6 @@
 [![Stars](https://img.shields.io/github/stars/takajie6223-cloud/english-news-vocabulary?style=social)](https://github.com/takajie6223-cloud/english-news-vocabulary/stargazers)
 
 [English README](README.en.md) · [更新日志](CHANGELOG.md) · [问题反馈](https://github.com/takajie6223-cloud/english-news-vocabulary/issues)
-
 </div>
 
 ---
@@ -37,6 +36,16 @@
 4. 打开任意英文网页，点一个词 —— 完成 🎉
 
 > Chrome 网上应用店版筹备中。在此之前，手动加载与商店版功能完全一致。
+
+## 截图
+
+![取词气泡：BBC 文章点词，6ms 本地词典释义](docs/screenshots/01-bubble.png)
+
+![YouTube 双语字幕：英文原句 + 中文翻译同屏](docs/screenshots/04-youtube.png)
+
+![生词本侧栏：今日进度、筛选与 FSRS 复习入口](docs/screenshots/02-sidepanel.png)
+
+<img src="docs/screenshots/03-popup.png" width="300" alt="Popup：快速查词与今日统计">
 
 ## v2.1.0 重磅更新
 
